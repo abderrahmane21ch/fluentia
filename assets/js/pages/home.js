@@ -60,131 +60,152 @@ FL.views.langName = lang => (lang === 'fr' ? 'French' : 'English');
 /* --------------------------------------------------------------------- Home */
 FL.pages.home = {
   title: '',
+  liveBlock(d) {
+    const { icon, esc } = FL.ui;
+    const t = FL.config.teacher;
+    const slots = FL.schedule.slots('standard').slice(0, 4);
+    return `<section class="section live-block"><div class="container live-grid">
+      <div>
+        <h2>Ready to speak? Book a live lesson with me</h2>
+        <p class="lead-sm">The courses teach you the language. A live lesson is where you use it: we talk, I correct you as you go, and you leave with notes and homework in your own classroom page.</p>
+        <ul class="ticks">
+          <li>${icon('check')}<span>50-minute 1-on-1 video lessons, from $15.30</span></li>
+          <li>${icon('check')}<span>First 25-minute lesson free — we check your level and plan your goals</span></li>
+          <li>${icon('check')}<span>Times shown in your timezone; free cancellation up to 24 hours before</span></li>
+        </ul>
+        ${slots.length ? `<p class="small muted mt-2 mb-1">Next available times (${esc(FL.time.userTz().replace(/_/g, ' '))}):</p>
+          <div class="row wrap">${slots.map(s => `<a class="slot-chip" href="#/book?type=trial">${FL.time.fmt(s.start, { weekday: 'short', day: 'numeric', month: 'short' })} · ${FL.time.fmtTime(s.start)}</a>`).join('')}</div>` : ''}
+        <div class="row wrap mt-3"><a class="btn btn-dark btn-lg" href="#/book?type=trial">Book a free trial lesson</a><a class="btn btn-outline btn-lg" href="#/pricing">See prices</a></div>
+      </div>
+      <figure class="teacher-card">
+        <img src="${esc(t.photo)}" alt="${esc(t.name)}">
+        <figcaption><strong>${esc(t.name)}</strong><span>English & French teacher · IELTS certified</span><span>${icon('pin')} ${esc(t.location)}</span></figcaption>
+      </figure>
+    </div></section>`;
+  },
   render() {
+    const user = FL.auth.current();
+    return user ? this.renderMember(user) : this.renderGuest();
+  },
+  renderGuest() {
     const { icon, esc } = FL.ui;
     const t = FL.config.teacher;
     const d = FL.db.load();
     const all = FL.course.allLessons();
-    const exercises = all.reduce((s, l) => s + l.practice.length, 0);
-    const cont = FL.learn.continueTarget(d);
+    const ex = all.reduce((s, l) => s + l.practice.length, 0);
     const sample = FL.course.lesson('en-a1-1');
     const sampleLevel = FL.course.levelOf(sample);
     return `
-    ${cont ? `<div class="band" style="border-top:0"><div class="container row between wrap" style="padding-top:12px;padding-bottom:12px">
-      <span class="small"><strong>Continue where you left off:</strong> ${esc(FL.course.title(FL.course.levelOf(cont)))} · Lesson ${cont.n} — ${esc(cont.title)}</span>
-      <a class="btn btn-sm btn-primary" href="#/lesson/${cont.id}">Continue ${icon('arrow-right')}</a></div></div>` : ''}
-    <section class="hero">
-      <div class="container hero-grid">
+    <section class="billboard"><div class="container bb-in">
+      <div class="bb-box">
+        <h1>English and French, one lesson at a time</h1>
+        <p>${all.length} free lessons with audio and exercises, written by a real teacher. When you want to practise speaking, book a live lesson with me.</p>
+        <div class="row wrap mt-2"><a class="btn btn-dark btn-lg" href="#/courses">Browse courses</a><a class="btn btn-outline btn-lg" href="#/placement">Find my level</a></div>
+      </div>
+      <div class="bb-art" aria-hidden="true"><span class="c1"></span><span class="c2"></span><img src="assets/img/teacher-cutout.png" alt=""></div>
+    </div></section>
+
+    <div class="facts-strip"><div class="container">
+      <span><strong>${all.length}</strong> lessons</span><span><strong>${ex}</strong> exercises with feedback</span><span><strong>${all.reduce((s, l) => s + l.vocab.length, 0)}</strong> words with audio</span><span><strong>A1–B2</strong> in English & French</span><span>Free to start, no card needed</span>
+    </div></div>
+
+    <section class="section"><div class="container">
+      <h2>Where would you like to start?</h2>
+      <p class="muted">Each course has five lessons and a final test with a certificate. Not sure about your level? <a href="#/placement">Take the 5-minute placement test.</a></p>
+      <div class="pill-tabs mt-2" role="tablist">
+        <button type="button" role="tab" data-lang="en" aria-selected="true">English</button>
+        <button type="button" role="tab" data-lang="fr" aria-selected="false">French</button>
+      </div>
+      <div class="shelf" id="shelf">${this.shelf('en', d)}</div>
+    </div></section>
+
+    <section class="section band"><div class="container inside-grid">
+      <div>
+        <h2>What a lesson looks like</h2>
+        <p class="lead-sm">Every lesson has three parts. First you go through short slides — tables, dialogues and examples you can listen to. Then you practise with ${Math.round(ex / all.length)} or so exercises that correct you straight away. Finally, a one-page summary wraps it up.</p>
+        <p>Along the way the platform keeps track of the details for you: new words go into your review deck, wrong answers go into your mistakes notebook, and your notes stay linked to the slide you wrote them on.</p>
+        <a class="btn btn-dark mt-1" href="#/lesson/${sample.id}">Try the first lesson</a>
+      </div>
+      <div class="mock-player" aria-hidden="true">
+        <div class="mp-top"><span class="wordmark small">fluentia<span class="dot">.</span></span><span class="mp-title">${esc(FL.course.title(sampleLevel))}: ${esc(sampleLevel.name)}</span></div>
+        <div class="mp-body"><div class="mp-stage"><div class="slide">${FL.pages.lesson.renderSlide(sample.slides[1], sample, sampleLevel)}</div></div>
+          <div class="mp-side">${sampleLevel.lessons.slice(0, 4).map((l, i) => `<div class="mp-sec ${i === 0 ? 'on' : ''}"><strong>Lesson ${l.n}: ${esc(l.title)}</strong><small>3 lectures · ${l.minutes}min</small></div>`).join('')}</div></div>
+      </div>
+    </div></section>
+
+    ${this.liveBlock(d)}
+
+    <section class="section band"><div class="container">
+      <h2>Your instructor</h2>
+      <div class="instructor big">
+        <img class="instr-photo" src="${esc(t.photo)}" alt="${esc(t.name)}">
         <div>
-          <div class="kicker">Online English & French courses</div>
-          <h1>Learn English and French properly, with a real teacher.</h1>
-          <p class="lead">Structured courses from A1 to B2 with clear explanations, audio and interactive exercises. Study on your own for free, and book a live 1-on-1 lesson whenever you want personal feedback.</p>
-          <div class="row wrap">
-            <a class="btn btn-primary btn-lg" href="#/courses">Browse the courses</a>
-            <a class="btn btn-lg" href="#/placement">Find your level</a>
-          </div>
-          <div class="hero-facts">
-            <div><strong>${all.length}</strong><span>complete lessons</span></div>
-            <div><strong>${exercises}</strong><span>interactive exercises</span></div>
-            <div><strong>A1–B2</strong><span>in two languages</span></div>
-          </div>
-        </div>
-        <figure class="portrait">
-          <img src="${esc(t.photo)}" alt="Portrait of ${esc(t.name)}">
-          <figcaption><strong>${esc(t.name)}</strong><span>English & French teacher · IELTS certified · ${esc(t.location)}</span></figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section class="section" id="courses">
-      <div class="container">
-        <div class="section-head"><div class="kicker">Courses</div><h2>Choose a language and a level</h2>
-          <p>Each level has five lessons and a final test. Lessons build on each other, but you can open any of them at any time.</p></div>
-        <div class="grid g-2" style="gap:32px">
-          ${['en', 'fr'].map(lang => `<div class="course-col"><h3>${FL.content[lang].name} <small>${lang === 'fr' ? 'explained in English' : 'for all learners'}</small></h3>
-            <p class="muted small">${esc(FL.content[lang].intro)}</p>${FL.views.levelList(lang, d)}</div>`).join('')}
+          <a href="#/about" class="instr-name">${esc(t.name)}</a>
+          <div class="muted">${esc(t.title)}</div>
+          <ul class="instr-facts mt-1"><li>${icon('book')} ${FL.course.allLevels().length} courses</li><li>${icon('layers')} ${all.length} lessons</li><li>${icon('globe')} English, French, Arabic</li><li>${icon('award')} IELTS certified</li></ul>
+          <p class="mt-2">${esc(t.intro)}</p>
+          <p>${esc(t.bio[0])}</p>
+          <a href="#/about">More about me</a>
         </div>
       </div>
-    </section>
+    </div></section>
 
-    <section class="section band">
-      <div class="container">
-        <div class="section-head"><div class="kicker">How it works</div><h2>A simple routine that works</h2></div>
-        <ol class="steps">
-          <li><h3>Find your level</h3><p>A 5-minute adaptive test places you on the CEFR scale and recommends where to start.</p></li>
-          <li><h3>Learn and practise</h3><p>Go through the slides, then practise with exercises that correct you instantly and explain why.</p></li>
-          <li><h3>Get personal feedback</h3><p>Book a live lesson in your own timezone when you want to speak, ask questions and be corrected.</p></li>
-        </ol>
-      </div>
-    </section>
+    <section class="section"><div class="container narrow">
+      <h2>Frequently asked questions</h2>
+      ${FL.views.faq(FL.data.faq)}
+    </div></section>`;
+  },
+  shelf(lang, d) {
+    return FL.content[lang].levels.map(l => FL.views.courseCard(l, d)).join('');
+  },
+  renderMember(user) {
+    const { icon, esc } = FL.ui;
+    const d = FL.db.load();
+    const mine = FL.study.enrolledLevels(d);
+    const plan = FL.study.todayPlan(d);
+    const week = FL.study.week(d).reduce((s, x) => s + x.min, 0);
+    const goal = d.profile.weeklyMinutes || 60;
+    const recs = FL.course.allLevels().filter(l => !FL.study.isEnrolled(l.key, d) && l.lang === (d.profile.lang || 'en')).slice(0, 4);
+    return `
+    <section class="container section-sm">
+      <div class="welcome"><span class="avatar xl">${esc(FL.util.initials(user.name))}</span>
+        <div><h1 class="h2 mb-0">Welcome back, ${esc(FL.util.firstName(user.name))}</h1>
+          <a class="small" href="#/my">${week} of ${goal} minutes this week · ${d.schedule ? 'see your schedule' : 'set a study schedule'}</a></div></div>
 
-    <section class="section">
-      <div class="container grid g-2" style="gap:56px;align-items:center">
-        <div>
-          <div class="kicker">Inside a lesson</div>
-          <h2>Everything a good lesson needs</h2>
-          <ul class="feature-list mt-3">
-            <li><span class="fi">${icon('layers')}</span><div><strong>Slides you can present</strong><p>Clear explanations, tables and dialogues. Use the arrows, swipe on a phone or go full screen.</p></div></li>
-            <li><span class="fi">${icon('volume')}</span><div><strong>Audio for every example</strong><p>Hear each sentence and dialogue read aloud, at normal or slow speed.</p></div></li>
-            <li><span class="fi">${icon('check-circle')}</span><div><strong>Five types of exercise</strong><p>Multiple choice, gap fill, matching, sentence building and dictation, with explanations.</p></div></li>
-            <li><span class="fi">${icon('chart')}</span><div><strong>Grades, tests and certificates</strong><p>Track your scores lesson by lesson and earn a certificate for each level.</p></div></li>
-            <li><span class="fi">${icon('repeat')}</span><div><strong>Vocabulary that sticks</strong><p>Every word you meet goes into a review deck that schedules it before you forget it.</p></div></li>
-          </ul>
-          <a class="btn btn-primary mt-3" href="#/lesson/${sample.id}">Open a sample lesson ${icon('arrow-right')}</a>
-        </div>
-        <div>
-          <div class="deck" aria-label="Preview of a lesson slide">
-            <div class="deck-bar"><span>${esc(FL.course.title(sampleLevel))} · Lesson 1</span><span>Slide 3 of ${FL.pages.lesson.slides(sample).length}</span></div>
-            <div class="slide" style="min-height:0">${FL.pages.lesson.renderSlide(sample.slides[1], sample, sampleLevel)}</div>
-          </div>
-        </div>
-      </div>
-    </section>
+      ${mine.length ? `<div class="row between mt-4 mb-2"><h2 class="h3 mb-0">Let’s keep learning</h2><a class="small" href="#/my?tab=courses">My learning</a></div>
+        <div class="resume-row">${mine.slice(0, 3).map(l => {
+          const next = FL.learn.nextLesson(l, d);
+          const pr = FL.courseProgress(l, d);
+          return `<a class="resume" href="${next ? `#/lesson/${next.id}` : `#/test/${l.lang}/${l.id}`}"><div class="resume-img"><img src="assets/img/${l.key}.jpg" alt=""><span class="play">${icon('play')}</span></div>
+            <div class="resume-body"><span class="tiny muted">${esc(FL.course.title(l))}: ${esc(l.name)}</span><strong>${next ? `${next.n}. ${esc(next.title)}` : 'Level test'}</strong>
+            <span class="tiny muted">${next ? esc(next.focus) : 'All lessons done'}</span><div class="progress mt-1"><span style="width:${pr.pct}%"></span></div></div></a>`;
+        }).join('')}</div>` : `<div class="card mt-3"><h2 class="h3">Start your first course</h2><p class="muted">Choose a course below, or let the placement test choose for you.</p><a class="btn btn-dark" href="#/placement">Take the placement test</a></div>`}
 
-    <section class="section band" id="teacher">
-      <div class="container teacher-grid">
-        <figure class="portrait"><img src="${esc(t.photo)}" alt="" loading="lazy"></figure>
-        <div>
-          <div class="kicker">Your teacher</div>
-          <h2>${esc(t.name)}</h2>
-          <p style="font-size:1.1rem;color:var(--text-2)">${esc(t.intro)}</p>
-          <dl class="facts mt-3">
-            <dt>Teaching</dt><dd>1.5+ years teaching English and French (CEFR B1–B2) at MBI, Algiers</dd>
-            <dt>Languages</dt><dd>${t.languages.map(l => `${esc(l.name)} (${esc(l.level)})`).join(', ')}</dd>
-            <dt>Based in</dt><dd>${esc(t.location)} · lessons in your timezone</dd>
-            <dt>Education</dt><dd>BSc (Hons) Software Engineering, Asia Pacific University</dd>
-          </dl>
-          <div class="row wrap mt-3"><a class="btn btn-primary" href="#/book?type=trial">Book a free trial lesson</a><a class="btn" href="#/about">Read more</a></div>
-        </div>
+      <div class="home-split mt-4">
+        <div class="card"><div class="card-head"><h2 class="h3 mb-0">Today’s plan</h2><a class="small" href="#/my">Open</a></div>
+          <ol class="today-list">${plan.map(x => `<li class="${x.done ? 'done' : ''}"><span class="cb ${x.done ? 'on' : ''}">${x.done ? icon('check') : ''}</span>
+            <div><a href="${x.href}"><strong>${esc(x.title)}</strong></a><div class="tiny muted">${x.min} min</div></div></li>`).join('')}</ol></div>
+        <div class="card"><div class="card-head"><h2 class="h3 mb-0">Quick practice</h2></div>
+          <div class="quick col">
+            <a href="#/review"><strong>${FL.srs.totalDue(d)}</strong><span>words due for review</span></a>
+            <a href="#/review?tab=mistakes"><strong>${Object.keys(d.mistakes).length}</strong><span>mistakes to fix</span></a>
+            <a href="#/review?tab=speak"><strong>${icon('mic')}</strong><span>speaking practice</span></a>
+          </div></div>
       </div>
-    </section>
 
-    <section class="section" id="pricing">
-      <div class="container">
-        <div class="section-head"><div class="kicker">Pricing</div><h2>Free to learn. Pay only for live lessons.</h2>
-          <p>All courses and practice tools are free. Live 1-on-1 lessons start at $15.30.</p></div>
-        <div data-pricing>${FL.views.pricing()}</div>
-      </div>
+      ${recs.length ? `<h2 class="h3 mt-4">Recommended for you</h2><div class="shelf">${recs.map(l => FL.views.courseCard(l, d)).join('')}</div>` : ''}
     </section>
-
-    <section class="section band">
-      <div class="container narrow">
-        <div class="section-head"><div class="kicker">Questions</div><h2>Frequently asked questions</h2></div>
-        ${FL.views.faq(FL.data.faq)}
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="container">
-        <div class="cta"><div><h2>Start with the first lesson today</h2><p>No payment and no commitment — just open a lesson and begin.</p></div>
-          <div class="row wrap"><a class="btn btn-primary btn-lg" href="#/courses">Browse the courses</a><a class="btn btn-lg" href="#/book?type=trial">Book a free trial</a></div></div>
-      </div>
-    </section>`;
+    ${this.liveBlock(d)}`;
   },
   mount(root) {
-    const p = root.querySelector('[data-pricing]');
-    if (p) FL.views.bindPricing(p);
-    root.addEventListener('click', e => { const s = e.target.closest('[data-say]'); if (s) FL.speech.speak(s.dataset.say, s.dataset.lang); });
+    root.addEventListener('click', e => {
+      const t = e.target.closest('[data-lang]');
+      if (t && t.closest('.pill-tabs')) {
+        root.querySelectorAll('.pill-tabs [data-lang]').forEach(b => b.setAttribute('aria-selected', String(b === t)));
+        root.querySelector('#shelf').innerHTML = this.shelf(t.dataset.lang, FL.db.load());
+      }
+      const s = e.target.closest('[data-say]'); if (s) FL.speech.speak(s.dataset.say, s.dataset.lang);
+    });
   }
 };
 
@@ -261,15 +282,17 @@ FL.pages.pricing = {
     <section class="page-head"><div class="container">
       <div class="crumbs"><a href="#/">Home</a><span>/</span><span>Pricing</span></div>
       <h1>Pricing</h1><p>All self-study courses are free. Live 1-on-1 lessons are paid in US dollars; credits never expire.</p>
-      ${d ? `<p class="mt-1"><span class="tag brand">You have ${FL.util.plural(d.credits, 'lesson credit')}</span></p>` : ''}
+      ${d ? `<p class="mt-1"><span class="tag">You have ${FL.util.plural(d.credits, 'lesson credit')}</span></p>` : ''}
     </div></section>
     <section class="section"><div class="container">
       <div data-pricing>${FL.views.pricing()}</div>
-      <div class="grid g-3 mt-4">
-        <div><h3>${icon('repeat')} Free rescheduling</h3><p class="muted">Move or cancel a lesson up to 24 hours before it starts and your credit comes back.</p></div>
-        <div><h3>${icon('shield')} Satisfaction promise</h3><p class="muted">If a lesson doesn’t meet your expectations, tell me within 24 hours and the credit is returned.</p></div>
-        <div><h3>${icon('clock')} Your timezone</h3><p class="muted">Every available time is shown in your local time, with calendar invitations.</p></div>
-      </div>
+      <h2 class="h3 mt-4">Good to know</h2>
+      <ul class="bullets">
+        <li><strong>Free rescheduling.</strong> Move or cancel a lesson up to 24 hours before it starts and your credit comes back.</li>
+        <li><strong>Not happy with a lesson?</strong> Tell me within 24 hours and the credit is returned.</li>
+        <li><strong>Your timezone.</strong> Every available time is shown in your local time, with calendar invitations.</li>
+        <li><strong>Credits never expire.</strong> Use them at your own pace.</li>
+      </ul>
       <div class="narrow mt-4">${FL.views.faq(FL.data.faq.slice(0, 5))}</div>
     </div></section>`;
   },

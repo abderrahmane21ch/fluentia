@@ -8,7 +8,8 @@ FL.pages.review = {
   title: 'Review',
   render(p, q) {
     const { icon } = FL.ui;
-    const tab = q.tab === 'speak' ? 'speak' : 'words';
+    const tab = ['speak', 'mistakes'].includes(q.tab) ? q.tab : 'words';
+    const mk = Object.keys(FL.db.load().mistakes).length;
     return `
     <section class="page-head"><div class="container">
       <div class="crumbs"><a href="#/">Home</a><span>/</span><span>Review</span></div>
@@ -18,6 +19,7 @@ FL.pages.review = {
     <section class="section-tight"><div class="container">
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" data-tab="words" aria-selected="${tab === 'words'}">${icon('layers')} Vocabulary</button>
+        <button class="tab" role="tab" data-tab="mistakes" aria-selected="${tab === 'mistakes'}">${icon('x-circle')} Mistakes notebook${mk ? ` <span class="count">${mk}</span>` : ''}</button>
         <button class="tab" role="tab" data-tab="speak" aria-selected="${tab === 'speak'}">${icon('mic')} Speaking</button>
       </div>
       <div id="panel"></div>
@@ -31,12 +33,13 @@ FL.pages.review = {
       if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
       FL.speech.stop();
       root.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-      cleanup = (tab === 'speak' ? self.speak : self.words)(panel) || null;
-      history.replaceState(null, '', '#/review' + (tab === 'speak' ? '?tab=speak' : ''));
+      cleanup = self[tab](panel) || null;
+      history.replaceState(null, '', '#/review' + (tab === 'words' ? '' : '?tab=' + tab));
     }
     root.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); });
-    show(q.tab === 'speak' ? 'speak' : 'words');
-    return () => { if (cleanup) cleanup(); };
+    const stopTimer = FL.study.track();
+    show(['speak', 'mistakes'].includes(q.tab) ? q.tab : 'words');
+    return () => { if (cleanup) cleanup(); stopTimer(); };
   },
 
   /* ------------------------------------------------------------ Vocabulary */
@@ -162,6 +165,46 @@ FL.pages.review = {
     document.addEventListener('keydown', onKey);
     decksView();
     return () => { document.removeEventListener('keydown', onKey); panel.onclick = null; };
+  },
+
+  /* -------------------------------------------------------- Mistakes notebook */
+  mistakes(panel) {
+    const { icon, esc } = FL.ui;
+    let runner = null, filter = '';
+    function qtext(raw) { return raw[0] === 'order' ? `Build: ${raw[1]}` : raw[0] === 'listen' ? `Dictation: ${raw[1]}` : raw[1]; }
+    function list() {
+      const all = FL.study.mistakes();
+      const levels = [...new Set(all.map(m => m.lesson.levelKey))];
+      const shown = filter ? all.filter(m => m.lesson.levelKey === filter) : all;
+      const tabCount = document.querySelector('[data-tab="mistakes"] .count');
+      if (tabCount) { if (all.length) tabCount.textContent = all.length; else tabCount.remove(); }
+      panel.innerHTML = all.length ? `
+        <div class="row between wrap mb-2">
+          <p class="mb-0">Every question you get wrong in a lesson or test is kept here until you answer it correctly. <strong>${all.length}</strong> to fix.</p>
+          <div class="row wrap">${levels.length > 1 ? `<select class="select select-sm" id="mf" aria-label="Course"><option value="">All courses</option>${levels.map(k => `<option value="${k}" ${filter === k ? 'selected' : ''}>${esc(FL.course.title(FL.course.levelByKey(k)))}</option>`).join('')}</select>` : ''}
+            <button type="button" class="btn btn-dark" data-fix>Practise ${shown.length > 15 ? 15 : shown.length} now</button></div></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Question</th><th>Your last answer</th><th>Lesson</th><th class="num">Missed</th></tr></thead><tbody>
+        ${shown.map(m => `<tr><td>${esc(qtext(m.raw))}</td><td class="muted">${m.given ? esc(m.given) : '<em>skipped</em>'}</td>
+          <td class="small"><a href="#/lesson/${m.lesson.id}">${esc(FL.course.title(FL.course.levelOf(m.lesson)))} · ${m.lesson.n}. ${esc(m.lesson.title)}</a></td><td class="num">${m.count}×</td></tr>`).join('')}
+        </tbody></table></div>`
+        : `<div class="empty">${icon('check-circle')}<p class="mt-1 mb-1"><strong>Your mistakes notebook is empty.</strong></p><p class="mb-0">When you get a question wrong in a lesson, it’s saved here so you can practise it again later.</p></div>`;
+      const mf = panel.querySelector('#mf'); if (mf) mf.addEventListener('change', () => { filter = mf.value; list(); });
+      const fx = panel.querySelector('[data-fix]'); if (fx) fx.addEventListener('click', () => run(shown.slice(0, 15)));
+    }
+    function run(items) {
+      const norm = FL.util.shuffle(items).map(m => FL.ex.normalize(m.raw, m.lesson.lang));
+      runner = FL.ex.run(panel, { items: norm, title: 'Mistakes notebook', onFinish(res) {
+        const fixed = FL.study.recordResults(res.results);
+        FL.game.award(2);
+        panel.innerHTML = `<div class="card"><div class="result-score ${res.pct >= 60 ? 'ok' : ''}">${res.pct}%</div>
+          <p class="mt-1">${fixed ? `You fixed <strong>${FL.util.plural(fixed, 'mistake')}</strong>. They’ve been removed from your notebook.` : 'Keep going — these questions stay in your notebook until you get them right.'}</p>
+          <div class="row wrap mb-3"><button type="button" class="btn btn-dark" data-back>Back to my mistakes</button></div>
+          ${FL.ex.resultList(res.results)}</div>`;
+        panel.querySelector('[data-back]').addEventListener('click', list);
+      } });
+    }
+    list();
+    return () => { if (runner) runner.stop(); };
   },
 
   /* -------------------------------------------------------------- Speaking */

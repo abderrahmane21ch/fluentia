@@ -47,12 +47,17 @@ FL.router = (function () {
     if (page.auth && !FL.auth.current()) { go('/login?next=' + encodeURIComponent(raw)); return; }
     if (page.guestOnly && FL.auth.current()) { go(query.next && query.next.startsWith('/') ? query.next : '/dashboard'); return; }
     current = { path, query, params };
+    document.body.dataset.layout = page.layout || 'site';
     const main = document.getElementById('main');
     try {
-      main.innerHTML = page.render(params, query);
+      // Each page renders into a fresh container so event listeners never pile up across visits.
+      const view = document.createElement('div');
+      view.className = 'view';
+      view.innerHTML = page.render(params, query);
+      main.replaceChildren(view);
       const t = typeof page.title === 'function' ? page.title(params, query) : page.title;
       document.title = t ? `${t} · ${FL.config.brand}` : `${FL.config.brand} — English & French lessons with ${FL.config.teacher.shortName}`;
-      const c = page.mount && page.mount(main, params, query);
+      const c = page.mount && page.mount(view, params, query);
       if (typeof c === 'function') cleanup = c;
     } catch (e) {
       console.error(e);
@@ -60,7 +65,6 @@ FL.router = (function () {
     }
     window.scrollTo(0, 0);
     main.focus({ preventScroll: true });
-    FL.ui.reveal(main);
     FL.bus.emit('route', current);
   }
   function start() { window.addEventListener('hashchange', render); render(); }

@@ -1,181 +1,260 @@
 /* ==========================================================================
-   Fluentia — course catalogue, level page and level test
+   Fluentia — course cards, catalogue, course landing page, level test
    ========================================================================== */
 window.FL = window.FL || {};
 FL.pages = FL.pages || {};
-
 FL.views = FL.views || {};
 
-/* Level rows used on the home page and the catalogue. */
-FL.views.levelList = function (lang, d) {
-  const { icon, esc } = FL.ui;
-  const c = FL.content[lang];
-  return `<div class="level-list">${c.levels.map(l => {
-    const st = FL.learn.levelStats(l, d);
-    const meta = st.started ? `${st.done} / ${st.total} lessons done` : `${l.lessons.length} lessons · ${l.lessons.reduce((s, x) => s + x.practice.length, 0)} exercises`;
-    return `<a class="level-row" href="#/course/${lang}/${l.id}">
-      <span class="level-code ${st.started ? '' : 'soft'}">${l.code}</span>
-      <span class="lr-body"><strong>${esc(l.name)}</strong><span>${esc(l.summary)}</span></span>
-      <span class="lr-meta">${meta}${st.started ? `<div class="progress mt-1" style="width:120px;margin-left:auto"><span style="width:${st.pct}%"></span></div>` : ''}</span>
-      ${icon('chevron-right', 'chev')}</a>`;
-  }).join('')}</div>`;
+/* ------------------------------------------------------------ Helpers */
+FL.courseInfo = function (level) {
+  const lessons = level.lessons;
+  const minutes = lessons.reduce((s, l) => s + l.minutes, 0);
+  const exercises = lessons.reduce((s, l) => s + l.practice.length, 0);
+  const words = lessons.reduce((s, l) => s + l.vocab.length, 0);
+  const slides = lessons.reduce((s, l) => s + l.slides.length + 3, 0);
+  const hours = minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60 ? (minutes % 60) + 'm' : ''}`.trim() : `${minutes}m`;
+  return { minutes, hours, exercises, words, slides, items: lessons.length * 3 };
+};
+FL.lessonParts = function (lesson) {
+  const sm = Math.max(5, Math.round(lesson.minutes * 0.5));
+  const pm = Math.max(4, Math.round(lesson.minutes * 0.4));
+  return [
+    { step: 'slides', label: `Slides: ${lesson.focus}`, short: 'Slides', min: sm, count: `${lesson.slides.length + 3} slides` },
+    { step: 'practice', label: `Practice: ${lesson.practice.length} exercises`, short: 'Practice', min: pm, count: `${lesson.practice.length} exercises` },
+    { step: 'summary', label: 'Summary and vocabulary', short: 'Summary', min: Math.max(2, lesson.minutes - sm - pm), count: `${lesson.vocab.length} words` }
+  ];
+};
+FL.partDone = function (lesson, step, d) {
+  const p = d.progress[lesson.id];
+  if (!p) return false;
+  return step === 'slides' ? !!p.slidesDone : step === 'practice' ? !!p.completed : !!p.summaryDone;
+};
+FL.courseProgress = function (level, d) {
+  let done = 0;
+  level.lessons.forEach(l => ['slides', 'practice', 'summary'].forEach(s => { if (FL.partDone(l, s, d)) done++; }));
+  const total = level.lessons.length * 3;
+  return { done, total, pct: Math.round(done / total * 100) };
 };
 
-/* -------------------------------------------------------------- Catalogue */
+/* Vertical course card (home, My learning). */
+FL.views.courseCard = function (level, d, opts = {}) {
+  const { esc } = FL.ui;
+  const info = FL.courseInfo(level);
+  const enrolled = FL.study.isEnrolled(level.key, d);
+  const pr = FL.courseProgress(level, d);
+  const st = FL.learn.levelStats(level, d);
+  const next = FL.learn.nextLesson(level, d);
+  const href = opts.learn && enrolled ? (next ? `#/lesson/${next.id}` : `#/course/${level.lang}/${level.id}`) : `#/course/${level.lang}/${level.id}`;
+  return `<a class="ccard" href="${href}">
+    <div class="ccard-img"><img src="assets/img/${level.key}.jpg" alt="" loading="lazy"></div>
+    <div class="ccard-body">
+      <h3>${esc(FL.course.title(level))}: ${esc(level.name)}${level.lang === 'fr' ? ' (explained in English)' : ''}</h3>
+      <div class="ccard-by">${esc(FL.config.teacher.name)}</div>
+      ${opts.learn && enrolled ? `<div class="progress mt-1"><span style="width:${pr.pct}%"></span></div>
+        <div class="ccard-meta">${pr.pct === 100 ? (st.test && st.test.passed ? 'Completed · certificate earned' : 'All lessons done · take the level test') : pr.pct ? `${pr.pct}% complete${next ? ` · next: lesson ${next.n}` : ''}` : 'Start course'}</div>`
+      : `<div class="ccard-meta">${info.hours} total · ${level.lessons.length} lessons · ${info.exercises} exercises</div>
+        <div class="ccard-foot"><strong>Free</strong>${enrolled ? '<span class="tag">Enrolled</span>' : level.code === 'A1' ? '<span class="tag green">Start here</span>' : ''}</div>`}
+    </div></a>`;
+};
+
+/* Horizontal course row (catalogue). */
+FL.views.courseRow = function (level, d) {
+  const { esc } = FL.ui;
+  const info = FL.courseInfo(level);
+  const enrolled = FL.study.isEnrolled(level.key, d);
+  const pr = FL.courseProgress(level, d);
+  return `<a class="crow" href="#/course/${level.lang}/${level.id}">
+    <img src="assets/img/${level.key}.jpg" alt="" loading="lazy">
+    <div class="crow-body">
+      <h3>${esc(FL.course.title(level))}: ${esc(level.name)}</h3>
+      <p>${esc(level.summary)}</p>
+      <div class="ccard-by">${esc(FL.config.teacher.name)}</div>
+      <div class="ccard-meta">${info.hours} total · ${level.lessons.length} lessons · ${info.exercises} exercises · ${info.words} words with audio · Level ${level.code}</div>
+      ${enrolled ? `<div class="row mt-1" style="gap:10px"><div class="progress" style="width:160px"><span style="width:${pr.pct}%"></span></div><span class="tiny muted">${pr.pct}% complete</span></div>` : ''}
+    </div>
+    <div class="crow-price"><strong>Free</strong>${enrolled ? '<span class="tag">Enrolled</span>' : ''}</div>
+  </a>`;
+};
+
+/* ----------------------------------------------------------- Catalogue */
 FL.pages.courses = {
-  title: 'Courses',
-  render() {
-    const { icon, esc } = FL.ui;
-    const d = FL.db.load();
-    const total = FL.course.allLessons().length;
+  title: 'All courses',
+  render(p, q) {
+    const opt = (name, value, label, checked) => `<label class="check"><input type="checkbox" name="${name}" value="${value}" ${checked ? 'checked' : ''}><span>${label}</span></label>`;
     return `
-    <section class="page-head"><div class="container">
-      <div class="crumbs"><a href="#/">Home</a><span>/</span><span>Courses</span></div>
-      <h1>Courses</h1>
-      <p>Two languages, four CEFR levels each, ${total} complete lessons. Every lesson has slides with audio, interactive exercises and a summary. All self-study material is free.</p>
-    </div></section>
-    <section class="section-tight"><div class="container">
-      <div class="notice mb-3">${icon('target')}<div>Not sure where to start? <a href="#/placement">Take the 5-minute placement test</a> and get a level recommendation.</div></div>
-      <div class="grid g-2" style="gap:32px">
-        ${['en', 'fr'].map(lang => {
-          const c = FL.content[lang];
-          return `<div class="course-col">
-            <h2 style="font-size:1.6rem" class="mb-1">${c.name} <span class="muted" style="font-family:var(--sans);font-size:1rem;font-weight:400">${lang === 'fr' ? '· explained in English' : ''}</span></h2>
-            <p class="muted">${esc(c.intro)}</p>
-            ${FL.views.levelList(lang, d)}
-          </div>`;
-        }).join('')}
+    <section class="container section-sm">
+      <h1 class="h2">All English and French courses</h1>
+      <p class="muted">Every course is free. Pick your level, or <a href="#/placement">take the placement test</a> if you’re not sure where to start.</p>
+      <div class="catalog mt-3">
+        <aside class="filters" aria-label="Filters"><details id="filter-box" open><summary>Filter courses ${FL.ui.icon('chevron-down')}</summary>
+          <form id="filters">
+            <fieldset><legend>Language</legend>${opt('lang', 'en', 'English', q.lang === 'en')}${opt('lang', 'fr', 'French', q.lang === 'fr')}</fieldset>
+            <fieldset><legend>Level</legend>${['A1', 'A2', 'B1', 'B2'].map(c => opt('level', c, `${c} — ${FL.data.LEVEL_INFO[c].name}`, false)).join('')}</fieldset>
+            <fieldset><legend>Progress</legend>${opt('st', 'new', 'Not started', false)}${opt('st', 'progress', 'In progress', false)}${opt('st', 'done', 'Completed', false)}</fieldset>
+            <button type="reset" class="btn btn-quiet btn-sm">Clear filters</button>
+          </form></details>
+        </aside>
+        <div>
+          <div class="row between wrap mb-2"><strong id="count"></strong>
+            <label class="row small" style="gap:8px">Sort by <select class="select select-sm" id="sort"><option value="level">Level</option><option value="recent">Recently studied</option><option value="progress">My progress</option></select></label></div>
+          <div id="list" class="crow-list"></div>
+        </div>
       </div>
-    </div></section>
-    <section class="section-tight" style="padding-top:8px"><div class="container">
-      <div class="grid g-3">
-        <div class="card"><h3>${icon('layers')} Learn</h3><p class="muted mb-0">Slides explain one grammar point and its vocabulary with real examples and audio.</p></div>
-        <div class="card"><h3>${icon('check-circle')} Practise</h3><p class="muted mb-0">Exercises give instant feedback with explanations. Score 60% or more to complete a lesson.</p></div>
-        <div class="card"><h3>${icon('award')} Prove it</h3><p class="muted mb-0">Pass the level test with 70% or more to earn a downloadable certificate.</p></div>
-      </div>
-    </div></section>`;
+    </section>`;
+  },
+  mount(root) {
+    const form = root.querySelector('#filters');
+    const list = root.querySelector('#list');
+    const count = root.querySelector('#count');
+    const sort = root.querySelector('#sort');
+    if (window.innerWidth <= 820) root.querySelector('#filter-box').open = false;
+    function draw() {
+      const d = FL.db.load();
+      const fd = new FormData(form);
+      const langs = fd.getAll('lang'), levels = fd.getAll('level'), sts = fd.getAll('st');
+      let items = FL.course.allLevels().filter(l => {
+        if (langs.length && !langs.includes(l.lang)) return false;
+        if (levels.length && !levels.includes(l.code)) return false;
+        if (sts.length) {
+          const pr = FL.courseProgress(l, d);
+          const s = pr.done === 0 ? 'new' : pr.pct === 100 ? 'done' : 'progress';
+          if (!sts.includes(s)) return false;
+        }
+        return true;
+      });
+      const touch = l => Math.max(0, ...l.lessons.map(x => (d.progress[x.id] && d.progress[x.id].last) || 0));
+      if (sort.value === 'recent') items.sort((a, b) => touch(b) - touch(a));
+      else if (sort.value === 'progress') items.sort((a, b) => FL.courseProgress(b, d).pct - FL.courseProgress(a, d).pct);
+      count.textContent = `${items.length} ${items.length === 1 ? 'course' : 'courses'}`;
+      list.innerHTML = items.length ? items.map(l => FL.views.courseRow(l, d)).join('') : '<div class="empty">No courses match these filters. <button type="button" class="btn-link" data-clear>Clear filters</button></div>';
+    }
+    form.addEventListener('change', draw);
+    form.addEventListener('reset', () => setTimeout(draw, 0));
+    sort.addEventListener('change', draw);
+    list.addEventListener('click', e => { if (e.target.closest('[data-clear]')) { form.reset(); } });
+    draw();
   }
 };
 
-/* ------------------------------------------------------------- Level page */
+/* ------------------------------------------------------- Course landing */
 FL.pages.level = {
-  title(p) { const l = FL.course.level(p.lang, p.level); return l ? `${FL.course.title(l)} — ${l.name}` : 'Course'; },
-  render(p, q) {
+  title(p) { const l = FL.course.level(p.lang, p.level); return l ? `${FL.course.title(l)}: ${l.name}` : 'Course'; },
+  render(p) {
     const { icon, esc } = FL.ui;
     const level = FL.course.level(p.lang, p.level);
     if (!level) return FL.pages.notFound.render();
     const d = FL.db.load();
+    const t = FL.config.teacher;
+    const c = FL.content[level.lang];
+    const info = FL.courseInfo(level);
+    const enrolled = FL.study.isEnrolled(level.key, d);
+    const pr = FL.courseProgress(level, d);
     const st = FL.learn.levelStats(level, d);
     const next = FL.learn.nextLesson(level, d);
-    const c = FL.content[level.lang];
-    const tab = ['lessons', 'glossary', 'grades'].includes(q.tab) ? q.tab : 'lessons';
-    const words = level.lessons.reduce((s, l) => s + l.vocab.length, 0);
+    const idx = c.levels.indexOf(level);
+    const prev = c.levels[idx - 1], after = c.levels[idx + 1];
+    const learn = [];
+    level.lessons.forEach(l => l.goals.slice(0, 2).forEach(g => learn.push(g)));
+    const other = FL.course.level(level.lang === 'en' ? 'fr' : 'en', level.id);
+    const related = [after, prev, other].filter(Boolean);
     return `
-    <section class="page-head"><div class="container">
-      <div class="crumbs"><a href="#/">Home</a><span>/</span><a href="#/courses">Courses</a><span>/</span><span>${esc(c.name)} ${level.code}</span></div>
-      <div class="level-head">
-        <div>
-          <div class="row mb-2"><span class="level-code">${level.code}</span><span class="tag">${esc(c.name)}</span></div>
-          <h1>${esc(c.name)} ${level.code} — ${esc(level.name)}</h1>
-          <p>${esc(level.summary)}</p>
-        </div>
-        <div class="lh-progress">
-          <div class="row between small"><strong>Your progress</strong><span class="muted">${st.done} of ${st.total} lessons</span></div>
-          <div class="progress mt-1 mb-2 ${st.done === st.total ? 'good' : ''}"><span style="width:${st.pct}%"></span></div>
-          <div class="row between small muted mb-2"><span>Average score: <strong style="color:var(--text)">${st.avg == null ? '—' : st.avg + '%'}</strong></span><span>Level test: <strong style="color:var(--text)">${st.test ? (st.test.passed ? 'Passed' : st.test.best + '%') : '—'}</strong></span></div>
-          ${next ? `<a class="btn btn-primary btn-block" href="#/lesson/${next.id}">${st.started ? 'Continue' : 'Start'}: Lesson ${next.n} ${icon('arrow-right')}</a>`
-            : `<a class="btn btn-primary btn-block" href="#/test/${level.lang}/${level.id}">${st.test && st.test.passed ? 'Review level test' : 'Take the level test'} ${icon('arrow-right')}</a>`}
-        </div>
-      </div>
+    <section class="course-band"><div class="container course-band-in">
+      <div class="crumbs dark"><a href="#/courses">Courses</a>${icon('chevron-right')}<a href="#/courses?lang=${level.lang}">${c.name}</a>${icon('chevron-right')}<span>${level.code}</span></div>
+      <h1>${esc(FL.course.title(level))}: ${esc(level.name)}</h1>
+      <p class="lead">${esc(level.summary)} ${esc(level.outcome.replace(/^By the end of \w+ /, 'By the end, '))}</p>
+      ${level.code === 'A1' ? '<span class="tag yellow">Start here</span> ' : ''}<span class="band-meta">${info.hours} total · ${level.lessons.length} lessons · ${info.exercises} exercises · CEFR ${level.code}</span>
+      <p class="band-meta mt-1">Created by <a href="#/about">${esc(t.name)}</a></p>
+      <p class="band-meta">${icon('clock')} Last updated ${esc(FL.config.updated)} · ${icon('globe')} ${level.lang === 'fr' ? 'French, explained in English' : 'English'}</p>
     </div></section>
-    <section class="section-tight"><div class="container">
-      <div class="tabs" role="tablist">
-        <button class="tab" role="tab" data-tab="lessons" aria-selected="${tab === 'lessons'}">Lessons <span class="count">${level.lessons.length}</span></button>
-        <button class="tab" role="tab" data-tab="glossary" aria-selected="${tab === 'glossary'}">Glossary <span class="count">${words}</span></button>
-        <button class="tab" role="tab" data-tab="grades" aria-selected="${tab === 'grades'}">Grades</button>
+    <div class="container course-layout">
+      <div class="course-main">
+        <div class="box learn-box"><h2 class="h3">What you’ll learn</h2>
+          <ul class="two-col">${learn.map(g => `<li>${icon('check')}<span>${esc(g)}</span></li>`).join('')}</ul></div>
+
+        <h2 class="h3 mt-4">Course content</h2>
+        <div class="row between wrap small mb-1"><span>${level.lessons.length} sections · ${info.items} lectures · ${info.hours} total length</span><button type="button" class="btn-link" data-expand>Expand all sections</button></div>
+        <div class="curriculum">${level.lessons.map((l, i) => {
+          const parts = FL.lessonParts(l);
+          const done = parts.filter(x => FL.partDone(l, x.step, d)).length;
+          return `<details ${i === 0 || (next && next.id === l.id) ? 'open' : ''}><summary>${icon('chevron-down')}<strong>Lesson ${l.n}: ${esc(l.title)}</strong><span class="small muted">${done ? `${done}/3 · ` : ''}3 lectures · ${l.minutes}min</span></summary>
+            <ul>${parts.map(x => `<li>${icon(x.step === 'slides' ? 'layers' : x.step === 'practice' ? 'check-circle' : 'book')}<a href="#/lesson/${l.id}?step=${x.step}">${esc(x.label)}</a>
+              ${FL.partDone(l, x.step, d) ? `<span class="done-tick" title="Completed">${icon('check')}</span>` : ''}<span class="muted small">${x.min}min</span></li>`).join('')}</ul></details>`;
+        }).join('')}
+          <details><summary>${icon('chevron-down')}<strong>Final: Level test and certificate</strong><span class="small muted">1 test · 10min</span></summary>
+            <ul><li>${icon('award')}<a href="#/test/${level.lang}/${level.id}">Level test (15 questions, pass mark 70%)</a>${st.test && st.test.passed ? `<span class="done-tick">${icon('check')}</span>` : ''}<span class="muted small">10min</span></li></ul></details>
+        </div>
+
+        <h2 class="h3 mt-4">Requirements</h2>
+        <ul class="bullets">${level.code === 'A1' ? '<li>No previous knowledge needed — we start from zero.</li>' : `<li>You should be comfortable with the ${esc(FL.course.title(prev))} topics. Not sure? <a href="#/placement">Take the placement test</a>.</li>`}
+          <li>A phone, tablet or computer. Headphones help for the listening exercises.</li>
+          ${level.lang === 'fr' ? '<li>Basic English, as explanations are given in English.</li>' : ''}</ul>
+
+        <h2 class="h3 mt-4">Description</h2>
+        <div class="prose">
+          <p>${esc(level.summary)} This course is made of ${level.lessons.length} short lessons. Each one teaches a single point of grammar together with the vocabulary you need to use it, then lets you practise straight away.</p>
+          <p><strong>How every lesson works:</strong> you go through the slides (with audio for every example), then do ${Math.round(info.exercises / level.lessons.length)} exercises that correct you instantly and explain your mistakes, and finish with a one-page summary. New words go into your review deck automatically, and the questions you get wrong are kept in your mistakes notebook so you can fix them later.</p>
+          <p>${esc(level.outcome)} When you finish, take the level test to earn your certificate.</p>
+          <p><strong>Topics covered:</strong> ${level.lessons.map(l => esc(l.focus)).join('; ')}.</p>
+        </div>
+
+        <h2 class="h3 mt-4">Who this course is for</h2>
+        <ul class="bullets">${(level.code === 'A1' ? ['Complete beginners and false beginners', 'Learners who want a clear, structured start'] : [`Learners who have finished ${FL.course.title(prev)} or have a similar level`, `Students who want to reach CEFR ${level.code} for study, work or exams`])
+          .concat(['Anyone who prefers short lessons they can fit into a busy day']).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+
+        <h2 class="h3 mt-4">Instructor</h2>
+        <div class="instructor">
+          <a href="#/about" class="instr-name">${esc(t.name)}</a>
+          <div class="muted">${esc(t.title)}</div>
+          <div class="row mt-2" style="align-items:flex-start;gap:20px">
+            <img class="instr-photo" src="${esc(t.photo)}" alt="${esc(t.name)}">
+            <ul class="instr-facts"><li>${icon('book')} ${FL.course.allLevels().length} courses</li><li>${icon('layers')} ${FL.course.allLessons().length} lessons</li><li>${icon('globe')} English, French, Arabic</li><li>${icon('award')} IELTS certified</li></ul>
+          </div>
+          <p class="mt-2">${esc(t.intro)}</p>
+          <p class="mb-0">${esc(t.bio[0])}</p>
+        </div>
+
+        ${related.length ? `<h2 class="h3 mt-4">Students who take this course also take</h2><div class="grid-cards g3">${related.map(l => FL.views.courseCard(l, d)).join('')}</div>` : ''}
       </div>
-      <div id="level-panel"></div>
-      <div class="notice mt-3">${icon('info')}<div><strong>Learning outcome.</strong> ${esc(level.outcome)}</div></div>
-    </div></section>`;
+
+      <aside class="buy-card">
+        <img src="assets/img/${level.key}.jpg" alt="">
+        <div class="buy-in">
+          <div class="price">Free</div>
+          ${enrolled ? `<div class="progress mb-1"><span style="width:${pr.pct}%"></span></div><p class="small muted">${pr.done} of ${pr.total} lectures completed</p>
+            <a class="btn btn-dark btn-block btn-lg" href="${next ? `#/lesson/${next.id}` : `#/test/${level.lang}/${level.id}`}">${next ? (pr.done ? 'Continue course' : 'Start course') : 'Take the level test'}</a>`
+            : `<button type="button" class="btn btn-dark btn-block btn-lg" data-enroll>Enroll for free</button>`}
+          <a class="btn btn-outline btn-block mt-1" href="#/book?topic=${encodeURIComponent(level.lang === 'fr' ? 'General French' : 'General English')}">Book a live lesson</a>
+          <h4 class="mt-3">This course includes:</h4>
+          <ul class="includes">
+            <li>${icon('layers')} ${info.slides} slides with audio</li>
+            <li>${icon('check-circle')} ${info.exercises} interactive exercises</li>
+            <li>${icon('type')} ${info.words} words for your review deck</li>
+            <li>${icon('pen')} Notes and questions for the teacher</li>
+            <li>${icon('video')} Works on phone, tablet and computer</li>
+            <li>${icon('award')} Certificate after the level test</li>
+          </ul>
+        </div>
+      </aside>
+    </div>`;
   },
-  mount(root, p, q) {
+  mount(root, p) {
     const level = FL.course.level(p.lang, p.level);
     if (!level) return;
-    const { icon, esc } = FL.ui;
-    const panel = root.querySelector('#level-panel');
-    const views = {
-      lessons() {
-        const d = FL.db.load();
-        const st = FL.learn.levelStats(level, d);
-        return `<div class="lesson-list">${level.lessons.map(l => {
-          const pr = d.progress[l.id];
-          const s = FL.learn.status(l.id, d);
-          return `<div class="lesson-row">
-            <span class="num ${s}">${s === 'done' ? icon('check') : l.n}</span>
-            <div><h3><a href="#/lesson/${l.id}">${esc(l.title)}</a></h3>
-              <div class="meta"><span>${esc(l.focus)}</span><span>${icon('clock')} ${l.minutes} min</span><span>${l.slides.length + 3} slides · ${l.practice.length} exercises</span>
-              ${pr && pr.best != null ? `<span class="${pr.completed ? 'ok' : ''}">Best score ${pr.best}%</span>` : ''}</div></div>
-            <a class="btn ${s === 'new' ? '' : s === 'started' ? 'btn-primary' : 'btn-quiet'} btn-sm" href="#/lesson/${l.id}">${s === 'new' ? 'Start' : s === 'started' ? 'Continue' : 'Review'}</a>
-          </div>`;
-        }).join('')}
-          <div class="lesson-row test">
-            <span class="num ${st.test && st.test.passed ? 'done' : ''}">${icon(st.test && st.test.passed ? 'check' : 'award')}</span>
-            <div><h3><a href="#/test/${level.lang}/${level.id}">Level test — ${level.code}</a></h3>
-              <div class="meta"><span>15 questions from all five lessons</span><span>Pass mark 70%</span>${st.test ? `<span class="${st.test.passed ? 'ok' : ''}">Best ${st.test.best}%</span>` : ''}<span>Certificate on success</span></div></div>
-            <a class="btn btn-sm" href="#/test/${level.lang}/${level.id}">${st.test ? 'Retake' : 'Take test'}</a>
-          </div></div>`;
-      },
-      glossary() {
-        return `<div class="row between wrap mb-2"><input class="input" id="gl-q" type="search" placeholder="Search ${level.lessons.reduce((s, l) => s + l.vocab.length, 0)} words…" style="max-width:320px" aria-label="Search the glossary">
-          <span class="small muted">Words appear in your <a href="#/review">vocabulary review</a> once you open their lesson.</span></div>
-          <div class="table-wrap"><table class="table"><thead><tr><th>${level.lang === 'fr' ? 'French' : 'Word or phrase'}</th><th>Meaning</th><th>Lesson</th><th><span class="sr-only">Listen</span></th></tr></thead>
-          <tbody id="gl-body"></tbody></table></div>`;
-      },
-      grades() {
-        const d = FL.db.load();
-        const st = FL.learn.levelStats(level, d);
-        return `<div class="table-wrap"><table class="table"><thead><tr><th>Activity</th><th>Slides</th><th class="num">Attempts</th><th class="num">Best score</th><th>Status</th></tr></thead><tbody>
-          ${level.lessons.map(l => {
-            const pr = d.progress[l.id];
-            return `<tr><td><a href="#/lesson/${l.id}">${l.n}. ${esc(l.title)}</a></td>
-              <td>${pr ? (pr.slidesDone ? 'Viewed' : `${pr.seen || 0} / ${l.slides.length + 3}`) : '—'}</td>
-              <td class="num">${pr ? pr.attempts : 0}</td><td class="num">${pr && pr.best != null ? pr.best + '%' : '—'}</td>
-              <td>${!pr ? '<span class="tag">Not started</span>' : pr.completed ? '<span class="tag good">Complete</span>' : '<span class="tag brand">In progress</span>'}</td></tr>`;
-          }).join('')}
-          <tr><td><a href="#/test/${level.lang}/${level.id}">Level test</a></td><td>—</td><td class="num">${st.test ? st.test.attempts : 0}</td><td class="num">${st.test ? st.test.best + '%' : '—'}</td>
-            <td>${!st.test ? '<span class="tag">Not taken</span>' : st.test.passed ? '<span class="tag good">Passed</span>' : '<span class="tag warn">Not passed yet</span>'}</td></tr>
-          </tbody></table></div>
-          <p class="small muted mt-2">Course average: <strong>${st.avg == null ? '—' : st.avg + '%'}</strong> · A lesson is complete when you score at least ${FL.learn.PASS}% in its practice.</p>`;
-      }
-    };
-    function drawGlossary(filter = '') {
-      const f = FL.util.normalizeText(filter);
-      const rows = [];
-      level.lessons.forEach(l => l.vocab.forEach(v => { if (!f || FL.util.normalizeText(v[0] + ' ' + v[1]).includes(f)) rows.push([v, l]); }));
-      root.querySelector('#gl-body').innerHTML = rows.length ? rows.map(([v, l]) => `<tr><td class="term">${esc(v[0])}</td><td>${esc(v[1])}</td><td class="small"><a href="#/lesson/${l.id}">Lesson ${l.n}</a></td>
-        <td><button class="icon-btn sm" data-say="${esc(v[0])}" data-lang="${level.lang}" aria-label="Listen to ${esc(v[0])}">${icon('volume')}</button></td></tr>`).join('')
-        : '<tr><td colspan="4" class="muted">No words match your search.</td></tr>';
-    }
-    function show(tab) {
-      root.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-      panel.innerHTML = views[tab]();
-      if (tab === 'glossary') {
-        drawGlossary();
-        root.querySelector('#gl-q').addEventListener('input', FL.util.debounce(e => drawGlossary(e.target.value), 100));
-      }
-      history.replaceState(null, '', `#/course/${level.lang}/${level.id}${tab === 'lessons' ? '' : '?tab=' + tab}`);
-    }
-    root.addEventListener('click', e => {
-      const t = e.target.closest('[data-tab]');
-      if (t) show(t.dataset.tab);
-      const s = e.target.closest('[data-say]');
-      if (s) FL.speech.speak(s.dataset.say, s.dataset.lang);
+    const en = root.querySelector('[data-enroll]');
+    if (en) en.addEventListener('click', () => {
+      FL.study.enroll(level.key);
+      FL.ui.toast(`You’re enrolled in ${FL.course.title(level)}. Let’s start with lesson 1.`, 'success');
+      FL.router.go('/lesson/' + level.lessons[0].id);
     });
-    show(['lessons', 'glossary', 'grades'].includes(q.tab) ? q.tab : 'lessons');
+    const ex = root.querySelector('[data-expand]');
+    ex.addEventListener('click', () => {
+      const all = root.querySelectorAll('.curriculum details');
+      const open = [...all].some(x => !x.open);
+      all.forEach(x => { x.open = open; });
+      ex.textContent = open ? 'Collapse all sections' : 'Expand all sections';
+    });
   }
 };
-
-/* ------------------------------------------------------------- Level test */
 FL.pages.test = {
   title(p) { const l = FL.course.level(p.lang, p.level); return l ? `Level test — ${FL.course.title(l)}` : 'Level test'; },
   COUNT: 15,
@@ -231,6 +310,7 @@ FL.pages.test = {
         d.levelTests[level.key] = { best: Math.max(prev.best, res.pct), attempts: prev.attempts + 1, passed: prev.passed || passed, last: res.pct, date: Date.now() };
       });
       FL.game.award(5);
+      FL.study.recordResults(res.results);
       el.innerHTML = `<div class="card">
         <div class="row between wrap mb-2"><div><div class="kicker mb-0">Your score</div><div class="result-score" style="color:${passed ? 'var(--good)' : 'var(--text)'}">${res.pct}%</div></div>
           <span class="tag ${passed ? 'good' : 'warn'}" style="font-size:.9rem">${passed ? 'Passed' : `Pass mark ${self.PASS}%`}</span></div>

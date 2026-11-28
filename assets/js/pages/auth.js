@@ -16,7 +16,7 @@ FL.authView = (function () {
         <li>${icon('check')}<span>Live 1-on-1 lessons when you want them</span></li>
       </ul>
       <div class="row mt-4"><span class="avatar lg"><img src="${esc(FL.config.teacher.photo)}" alt=""></span>
-        <div><strong style="color:#fff">${esc(FL.config.teacher.name)}</strong><div class="small" style="color:#c8d4ea">${esc(FL.config.teacher.title)}</div></div></div>
+        <div><strong>${esc(FL.config.teacher.name)}</strong><div class="small muted">${esc(FL.config.teacher.title)}</div></div></div>
     </aside>`;
   }
   function nextPath(query) {
@@ -225,7 +225,24 @@ FL.demo = {
         { id: FL.util.uid('w_'), lang: 'en', front: 'a significant increase', back: 'a large rise (IELTS Task 1)', at: now - 9 * DAY }
       ];
       d.notes[lessons[2].id] = 'Speaking Part 2 — "Describe a place you visited".\n\nGood: past tenses and linking words.\nWatch: "I have went" → "I went".\n\nUseful: "What struck me most was…", "It was well worth the trip."\n\nHomework: record a 2-minute answer about a memorable meal.';
-      d.notes['lesson:en-a2-1'] = 'Irregular verbs to learn: buy-bought, take-took, meet-met.';
+      d.enrolled = { 'en-a1': now - 30 * DAY, 'en-a2': now - 10 * DAY, 'fr-a1': now - 12 * DAY };
+      Object.keys(d.activity).forEach(k => { d.studyTime[k] = Math.round((6 + rand() * 30) * 60); });
+      d.profile.weeklyMinutes = 90;
+      d.schedule = { days: [1, 3, 5], time: '19:00', minutes: 20 };
+      d.mistakes = {
+        'en-a2-2#2': { count: 2, at: now - 6 * DAY, given: 'more fast than' },
+        'en-a2-2#4': { count: 1, at: now - 6 * DAY, given: 'Rome is most beautiful than Milan.' },
+        'en-a2-3#0': { count: 1, at: now - 2 * DAY, given: '\u2019m going to' },
+        'fr-a1-2#1': { count: 1, at: now - 4 * DAY, given: 'sa' },
+        'fr-a1-2#4': { count: 2, at: now - 4 * DAY, given: 'Ma' },
+        'fr-a1-2#5': { count: 1, at: now - 4 * DAY, given: 'Je suis trente ans.' }
+      };
+      d.lnotes = [
+        { id: FL.util.uid('n_'), lessonId: 'en-a2-1', slide: 2, text: 'Irregular verbs to learn: buy \u2192 bought, take \u2192 took, meet \u2192 met.', at: now - 9 * DAY },
+        { id: FL.util.uid('n_'), lessonId: 'en-a2-3', slide: 1, text: 'going to = plan decided before\nwill = decision now, offers, promises', at: now - 2 * DAY },
+        { id: FL.util.uid('n_'), lessonId: 'fr-a1-2', slide: 3, text: 'mon amie (not ma amie) \u2014 because of the vowel.', at: now - 4 * DAY }
+      ];
+      d.questions = [{ id: FL.util.uid('q_'), lessonId: 'en-a2-2', slide: 4, title: 'Can I ever say \u201cmore better\u201d?', body: 'I hear it in songs sometimes.', at: now - 5 * DAY }];
       d.homework = [
         { id: FL.util.uid('hw_'), text: 'Finish "Have you ever…?" (English A2, lesson 4)', done: false, link: '#/lesson/en-a2-4' },
         { id: FL.util.uid('hw_'), text: 'Record a 2-minute answer: "Describe a memorable meal"', done: false, link: '#/review?tab=speak' },

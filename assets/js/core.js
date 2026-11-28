@@ -354,7 +354,14 @@ FL.auth = (function () {
 FL.db = (function () {
   const DEFAULTS = {
     registered: false,
-    profile: { lang: 'en', level: null, goal: 'conversation', weeklyLessons: 2, timezone: null, onboarded: false, levels: { en: null, fr: null } },
+    profile: { lang: 'en', level: null, goal: 'conversation', weeklyLessons: 2, weeklyMinutes: 60, timezone: null, onboarded: false, levels: { en: null, fr: null } },
+    enrolled: {},
+    studyTime: {},
+    log: {},
+    mistakes: {},
+    lnotes: [],
+    questions: [],
+    schedule: null,
     credits: 0,
     trialUsed: false,
     activity: {},
@@ -374,7 +381,17 @@ FL.db = (function () {
   };
 
   function uid() { const u = FL.auth.current(); return u ? u.id : 'guest'; }
-  function load(id = uid()) { return FL.util.withDefaults(FL.store.get('data.' + id, {}), DEFAULTS); }
+  function load(id = uid()) {
+    const d = FL.util.withDefaults(FL.store.get('data.' + id, {}), DEFAULTS);
+    // Migrate old free-text lesson notes ("lesson:<id>") to slide-linked notes.
+    Object.keys(d.notes).forEach(k => {
+      if (!k.startsWith('lesson:')) return;
+      const text = String(d.notes[k] || '').trim();
+      if (text) d.lnotes.push({ id: 'n_' + k, lessonId: k.slice(7), slide: 0, text, at: Date.now() });
+      delete d.notes[k];
+    });
+    return d;
+  }
   function save(data, id = uid()) { FL.store.set('data.' + id, data); }
   function mutate(fn, id = uid()) {
     const d = load(id);
@@ -490,7 +507,7 @@ FL.learn = (function () {
       if (p.seen >= total && !p.slidesDone) { p.slidesDone = true; first = true; }
       p.last = Date.now();
     });
-    if (first) FL.game.award(2);
+    if (first) { FL.game.award(2); FL.study.log('slides'); }
   }
   // Save a practice result. Returns { best, completedNow }.
   function saveScore(id, pct) {
@@ -505,6 +522,7 @@ FL.learn = (function () {
       dd.last = id;
     });
     FL.game.award(5);
+    FL.study.log('lessons');
     return { best: d.progress[id].best, completedNow };
   }
   function levelStats(level, d = FL.db.load()) {
@@ -523,17 +541,13 @@ FL.learn = (function () {
   function nextLesson(level, d = FL.db.load()) {
     return level.lessons.find(l => !(d.progress[l.id] && d.progress[l.id].completed)) || null;
   }
+  // The lesson to continue: the last one opened if it isn't finished, otherwise the first unfinished lesson of that course.
   function continueTarget(d = FL.db.load()) {
-    if (d.last && FL.course.lesson(d.last)) {
-      const l = FL.course.lesson(d.last);
-      const p = d.progress[l.id];
-      if (p && p.completed) {
-        const n = FL.course.next(l);
-        if (n) return n;
-      }
-      return l;
-    }
-    return null;
+    if (!d.last || !FL.course.lesson(d.last)) return null;
+    const l = FL.course.lesson(d.last);
+    const p = d.progress[l.id];
+    if (!p || !p.completed) return l;
+    return nextLesson(FL.course.levelOf(l), d) || l;
   }
   function completedThisWeek(d = FL.db.load()) {
     const since = Date.now() - 7 * 86400000;
@@ -607,6 +621,7 @@ FL.srs = (function () {
       d.cards[cardId] = next(d.cards[cardId], grade);
       d.stats.reviews++;
       if (d.stats.reviews >= 10) FL.db.tick(d, 'review');
+      const k = FL.time.localKey(); (d.log[k] = d.log[k] || {}).reviews = (d.log[k].reviews || 0) + 1;
     });
     return FL.db.load().cards[cardId];
   }
@@ -820,4 +835,188 @@ FL.speech = (function () {
     return { words: tWords, hits: wordHit, score };
   }
   return { speak, stop, canRecognise, recognise, compare, supported: !!synth };
+})();
+
+/* ===================================================================
+   Study tools: enrolment, active-time tracking, daily log, mistakes
+   notebook, slide notes, questions, study schedule and the Today plan.
+   =================================================================== */
+FL.study = (function () {
+  const today = () => FL.time.localKey();
+
+  /* ---------- Enrolment */
+  function enroll(levelKey) {
+    let fresh = false;
+    FL.db.mutate(d => { if (!d.enrolled[levelKey]) { d.enrolled[levelKey] = Date.now(); fresh = true; } });
+    return fresh;
+  }
+  function isEnrolled(levelKey, d = FL.db.load()) {
+    if (d.enrolled[levelKey]) return true;
+    const lv = FL.course.levelByKey(levelKey);
+    return !!(lv && lv.lessons.some(l => d.progress[l.id]));
+  }
+  function enrolledLevels(d = FL.db.load()) {
+    return FL.course.allLevels().filter(l => isEnrolled(l.key, d))
+      .sort((a, b) => lastTouch(b, d) - lastTouch(a, d));
+  }
+  function lastTouch(level, d) {
+    return Math.max(d.enrolled[level.key] || 0, ...level.lessons.map(l => (d.progress[l.id] && d.progress[l.id].last) || 0));
+  }
+
+  /* ---------- Daily log & study time */
+  function log(kind, n = 1) {
+    FL.db.mutate(d => {
+      const k = today();
+      const e = d.log[k] || (d.log[k] = {});
+      e[kind] = (e[kind] || 0) + n;
+    });
+  }
+  function todayLog(d = FL.db.load()) { return d.log[today()] || {}; }
+  function addSeconds(sec) {
+    if (sec <= 0) return;
+    FL.db.mutate(d => { const k = today(); d.studyTime[k] = (d.studyTime[k] || 0) + sec; if (!d.activity[k]) d.activity[k] = 1; });
+  }
+  function minutesOn(key, d) { return Math.round((d.studyTime[key] || 0) / 60); }
+  function week(d = FL.db.load()) {
+    const t = today();
+    const out = [];
+    for (let i = 6; i >= 0; i--) {
+      const k = FL.time.addDaysKey(t, -i);
+      const [y, m, dd] = k.split('-').map(Number);
+      const label = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, dd)));
+      out.push({ key: k, label, min: minutesOn(k, d), today: i === 0 });
+    }
+    return out;
+  }
+  // Counts time only while the tab is visible and the learner has been active in the last 2 minutes.
+  function track() {
+    let last = Date.now(), active = Date.now(), pending = 0;
+    const onAct = () => { active = Date.now(); };
+    const evs = ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'];
+    evs.forEach(e => window.addEventListener(e, onAct, { passive: true }));
+    function tick() {
+      const now = Date.now();
+      if (document.visibilityState === 'visible' && now - active < 120000) pending += (now - last) / 1000;
+      last = now;
+      if (pending >= 30) { addSeconds(Math.round(pending)); pending = 0; }
+    }
+    const int = setInterval(tick, 15000);
+    return function stop() {
+      tick();
+      if (pending >= 5) addSeconds(Math.round(pending));
+      clearInterval(int);
+      evs.forEach(e => window.removeEventListener(e, onAct));
+    };
+  }
+
+  /* ---------- Mistakes notebook */
+  let rawMap = null;
+  function rawIndex() {
+    if (!rawMap) {
+      rawMap = new Map();
+      FL.course.allLessons().forEach(l => l.practice.forEach((raw, i) => rawMap.set(raw, `${l.id}#${i}`)));
+    }
+    return rawMap;
+  }
+  // Record exercise results: wrong answers are added, correct answers clear the entry.
+  function recordResults(results) {
+    const idx = rawIndex();
+    let fixed = 0;
+    FL.db.mutate(d => {
+      results.forEach(r => {
+        const key = r.item && r.item.raw ? idx.get(r.item.raw) : null;
+        if (!key) return;
+        if (r.ok) { if (d.mistakes[key]) { delete d.mistakes[key]; fixed++; } }
+        else { const m = d.mistakes[key] || { count: 0 }; m.count++; m.at = Date.now(); m.given = String(r.given || '').slice(0, 200); d.mistakes[key] = m; }
+      });
+    });
+    if (fixed) log('fixed', fixed);
+    return fixed;
+  }
+  function mistakes(d = FL.db.load()) {
+    return Object.entries(d.mistakes).map(([key, m]) => {
+      const [lessonId, i] = key.split('#');
+      const lesson = FL.course.lesson(lessonId);
+      return lesson && lesson.practice[+i] ? { key, lesson, raw: lesson.practice[+i], count: m.count, at: m.at, given: m.given } : null;
+    }).filter(Boolean).sort((a, b) => b.at - a.at);
+  }
+
+  /* ---------- Notes linked to slides */
+  function addNote(lessonId, slide, text) {
+    const note = { id: FL.util.uid('n_'), lessonId, slide, text: String(text).trim().slice(0, 4000), at: Date.now() };
+    FL.db.mutate(d => { d.lnotes.unshift(note); });
+    return note;
+  }
+  function updateNote(id, text) { FL.db.mutate(d => { const n = d.lnotes.find(x => x.id === id); if (n) { n.text = String(text).trim().slice(0, 4000); n.edited = Date.now(); } }); }
+  function removeNote(id) { FL.db.mutate(d => { d.lnotes = d.lnotes.filter(x => x.id !== id); }); }
+  function notes(lessonId, d = FL.db.load()) { return d.lnotes.filter(n => !lessonId || n.lessonId === lessonId).sort((a, b) => lessonId ? a.slide - b.slide || a.at - b.at : b.at - a.at); }
+
+  /* ---------- Questions to the teacher */
+  function ask({ lessonId, slide, title, body }) {
+    const q = { id: FL.util.uid('q_'), lessonId, slide, title: String(title).trim().slice(0, 140), body: String(body || '').trim().slice(0, 3000), at: Date.now() };
+    FL.db.mutate(d => { d.questions.unshift(q); });
+    return q;
+  }
+  function mailto(q) {
+    const l = FL.course.lesson(q.lessonId);
+    const lv = l ? FL.course.levelOf(l) : null;
+    const where = l ? `${FL.course.title(lv)} · Lesson ${l.n} (${l.title}) · slide ${q.slide + 1}` : '';
+    return `mailto:${FL.config.teacher.email}?subject=${encodeURIComponent(`[${FL.config.brand} Q&A] ${q.title}`)}&body=${encodeURIComponent(`${q.body}\n\n—\n${where}`)}`;
+  }
+
+  /* ---------- Study schedule (weekly reminders) */
+  const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  function nextSession(s, from = Date.now()) {
+    if (!s || !s.days || !s.days.length) return null;
+    const [hh, mm] = s.time.split(':').map(Number);
+    for (let i = 0; i < 8; i++) {
+      const d = new Date(from); d.setDate(d.getDate() + i); d.setHours(hh, mm, 0, 0);
+      if (s.days.includes(d.getDay()) && d.getTime() > from) return d.getTime();
+    }
+    return null;
+  }
+  function stamp(ts) { return new Date(ts).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+  function scheduleIcs(s) {
+    const start = nextSession(s);
+    const rule = `RRULE:FREQ=WEEKLY;BYDAY=${s.days.map(d => BYDAY[d]).join(',')}`;
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fluentia//Study//EN', 'BEGIN:VEVENT', `UID:study-${Date.now()}@fluentia`, `DTSTAMP:${stamp(Date.now())}`,
+      `DTSTART:${stamp(start)}`, `DTEND:${stamp(start + s.minutes * 60000)}`, rule, `SUMMARY:${FL.config.brand}: study time (${s.minutes} min)`,
+      `DESCRIPTION:Open ${location.href.split('#')[0]}#/my and follow your plan for today.`,
+      'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', 'DESCRIPTION:Study time in 10 minutes', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  }
+  function scheduleGoogle(s) {
+    const start = nextSession(s);
+    const qs = new URLSearchParams({ action: 'TEMPLATE', text: `${FL.config.brand}: study time`, dates: `${stamp(start)}/${stamp(start + s.minutes * 60000)}`,
+      details: `Follow your plan for today: ${location.href.split('#')[0]}#/my`, recur: `RRULE:FREQ=WEEKLY;BYDAY=${s.days.map(d => BYDAY[d]).join(',')}` });
+    return 'https://calendar.google.com/calendar/render?' + qs.toString();
+  }
+
+  /* ---------- Today plan */
+  function nextStep(d) {
+    const cont = FL.learn.continueTarget(d);
+    const lang = d.profile.lang || 'en';
+    const lesson = cont || (() => { const lv = FL.course.level(lang, d.profile.levels[lang] || 'a1') || FL.content[lang].levels[0]; return FL.learn.nextLesson(lv, d) || lv.lessons[0]; })();
+    const p = d.progress[lesson.id];
+    if (!p || !p.slidesDone) return { lesson, step: 'slides', label: 'Go through the slides', min: Math.ceil(lesson.minutes * 0.5), href: `#/lesson/${lesson.id}` };
+    if (!p.completed) return { lesson, step: 'practice', label: 'Do the practice', min: Math.ceil(lesson.minutes * 0.4), href: `#/lesson/${lesson.id}?step=practice` };
+    const lv = FL.course.levelOf(lesson);
+    return { lesson, step: 'test', label: 'Take the level test', min: 10, href: `#/test/${lv.lang}/${lv.id}` };
+  }
+  function todayPlan(d = FL.db.load()) {
+    const lg = todayLog(d);
+    const items = [];
+    const ns = nextStep(d);
+    const lv = FL.course.levelOf(ns.lesson);
+    items.push({ id: 'lesson', title: ns.step === 'test' ? `Take the ${FL.course.title(lv)} level test` : `${ns.label}: ${ns.lesson.title}`, sub: ns.step === 'test' ? 'All lessons done — earn your certificate' : `${FL.course.title(lv)} · Lesson ${ns.lesson.n}`, min: ns.min, href: ns.href, done: !!(lg.lessons || lg.slides) });
+    const due = FL.srs.totalDue(d);
+    if (due || lg.reviews) items.push({ id: 'review', title: due ? `Review ${due} ${due === 1 ? 'word' : 'words'}` : 'Vocabulary review', sub: 'Spaced repetition', min: Math.max(2, Math.ceil(due * 0.4)), href: '#/review', done: !due && !!lg.reviews });
+    const mk = Object.keys(d.mistakes).length;
+    if (mk || lg.fixed) items.push({ id: 'mistakes', title: mk ? `Fix ${mk} ${mk === 1 ? 'mistake' : 'mistakes'} from your exercises` : 'Mistakes fixed', sub: 'Your mistakes notebook', min: Math.max(2, Math.ceil(mk * 0.5)), href: '#/review?tab=mistakes', done: !mk && !!lg.fixed });
+    const now = Date.now();
+    const live = FL.db.myBookings().find(b => FL.db.bookingStatus(b) !== 'cancelled' && FL.time.dayKey(b.start) === FL.time.dayKey(now) && b.end > now);
+    if (live) items.push({ id: 'live', title: `Live lesson at ${FL.time.fmtTime(live.start)}`, sub: live.topic || 'Live lesson', min: Math.round((live.end - live.start) / 60000), href: `#/classroom/${live.id}`, done: false });
+    return items;
+  }
+
+  return { enroll, isEnrolled, enrolledLevels, log, todayLog, addSeconds, week, track, recordResults, mistakes, addNote, updateNote, removeNote, notes, ask, mailto, nextSession, scheduleIcs, scheduleGoogle, nextStep, todayPlan, BYDAY };
 })();

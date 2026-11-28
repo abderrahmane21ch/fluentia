@@ -9,18 +9,37 @@ Built from scratch with **HTML, CSS and vanilla JavaScript**: no framework, no b
 
 ## What's inside
 
-| | |
-|---|---|
-| **Courses** | English and French, levels **A1, A2, B1 and B2**, with 5 lessons per level: **40 lessons**, **198 slides**, **352 exercises** and **320 vocabulary words**. French is explained in English. |
-| **Lesson player** | Each lesson goes **Slides → Practice → Summary**. Slides can be moved with the arrow keys or by swiping on a phone, and shown full screen. Every example, dialogue and word has audio. There are also personal notes for each lesson. |
-| **Exercises** | Five types: multiple choice, gap fill, matching, sentence building and dictation. Feedback and explanations appear instantly, and the checking is lenient with accents and punctuation. **Retry mistakes** repeats only the questions you got wrong. A score of 60% or more completes the lesson. |
-| **Level pages** | Each level page has three tabs: **Lessons** (with completion status), **Glossary** (searchable, with audio) and **Grades** (attempts and best score for every activity). |
-| **Level tests** | 15 questions drawn from the whole level. Passing with 70% or more unlocks a downloadable certificate. |
-| **Placement test** | 10 adaptive questions that estimate your CEFR level and recommend the course to start with. |
-| **Review** | Vocabulary from every lesson you open is reviewed on a spaced-repetition schedule (SM-2), so each word comes back just before you'd forget it. There is a "My words" deck for your own words, and speaking practice scores you word by word using speech recognition. |
-| **My learning** | A dashboard with **Continue where you left off**, course progress, a weekly goal, a streak, an activity calendar and a to-do list. |
-| **Live lessons** | Booking shows times in your own timezone. It handles lesson credits (in US dollars), rescheduling and cancellation, calendar export (.ics or Google Calendar), and a classroom page with a whiteboard, notes and vocabulary. |
-| **Quality** | Responsive from 320px up, light and dark themes, keyboard support, accessible dialogs, and a `Ctrl/⌘ + K` search across all lessons. |
+**Courses.** English and French at levels A1, A2, B1 and B2. Each course has 5 lessons, for **40 lessons**, **198 slides**, **352 exercises** and **320 vocabulary words** in total. French is explained in English.
+
+**Course pages.** Each course has a page with a header and an enrol card. It shows "What you'll learn", the full course content (lectures with durations and completion ticks), requirements, a description, the instructor and related courses.
+
+**Course player.** A full-screen player with:
+- a sidebar of lectures (slides, practice and summary) with completion ticks
+- your progress in the top bar
+- tabs for Overview, Notes, Q&A, Glossary and Announcements
+
+**Slides.** Every example, dialogue and word has audio. Dialogues play line by line. You can use the keyboard (← → to move, F for full screen, N for a new note), swipe on a phone, or go full screen.
+
+**Exercises.** Five types: multiple choice, gap fill, matching, sentence building and dictation. You get instant feedback and explanations, and answer checking is lenient with accents and punctuation. "Retry mistakes" repeats only what you got wrong.
+
+**Productivity tools:**
+- **Today plan:** generated from your progress, with time estimates.
+- **Study timer:** counts only active study time. A weekly goal and a 7-day chart show your progress.
+- **Study schedule:** a repeating calendar event (Google Calendar or .ics) with a reminder before each session.
+- **Mistakes notebook:** every wrong answer is saved until you get it right.
+- **Spaced-repetition vocabulary review (SM-2):** new words come back just before you'd forget them.
+- **Notes linked to slides:** searchable and downloadable.
+- **Q&A:** questions to the teacher, sent by email.
+
+**My learning.** Tabs for Overview, My courses, Notes, Live lessons and Certificates.
+
+**Search.** A header search with instant suggestions (press `/`). It covers courses, lessons, grammar topics and every vocabulary word.
+
+**Also included:**
+- placement test and level tests with certificates
+- live-lesson booking in your own timezone, with USD credits, rescheduling, cancellation and calendar export
+- a classroom with a whiteboard for each live lesson
+- light and dark themes, a responsive layout and keyboard support
 
 **Try it in one click:** on **Sign in**, choose **"Explore with a demo student account"**.
 
@@ -71,7 +90,8 @@ assets/js/core.js              storage, time zones, accounts, progress, SRS, boo
 assets/js/ui.js                icons, dialogs, toasts, search, certificates
 assets/js/exercises.js         exercise engine
 assets/js/router.js, app.js    routing and app shell
-assets/js/pages/*.js           one file per page
+assets/js/pages/*.js           one file per page (home, courses, lesson player, my learning, search, review, …)
+assets/img/                    course thumbnails and the teacher photo
 ```
 
 ## About the data

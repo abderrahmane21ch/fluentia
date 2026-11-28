@@ -83,7 +83,7 @@ FL.pages.settings = {
       FL.app.renderHeader();
       FL.ui.toast('Settings saved.', 'success');
     });
-    root.querySelector('[data-plan]').addEventListener('click', () => FL.pages.dashboard.onboard(() => FL.router.render()));
+    root.querySelector('[data-plan]').addEventListener('click', () => FL.pages.my.onboard(() => FL.router.render()));
 
     const pw = root.querySelector('#pw-form');
     pw.addEventListener('submit', async e => {

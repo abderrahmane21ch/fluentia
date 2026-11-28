@@ -6,6 +6,7 @@ window.FL = window.FL || {};
 
 FL.config = {
   brand: 'Fluentia',
+  updated: 'November 2026', // shown as "Last updated" on course pages
   tagline: 'English & French lessons that actually stick.',
   storagePrefix: 'fluentia.v1.',
 
