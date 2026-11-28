@@ -254,7 +254,7 @@ FL.ex = (function () {
       container.innerHTML = `
         <div class="quiz">
           <div class="quiz-top"><span class="small muted nowrap">${esc(title || (mode === 'test' ? 'Level test' : 'Practice'))} · ${idx + 1} / ${items.length}</span>
-            <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${idx}"><span style="width:${(idx / items.length) * 100}%"></span></div></div>
+            <div class="progress" role="progressbar" aria-label="Exercise progress" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${idx}"><span style="width:${(idx / items.length) * 100}%"></span></div></div>
           <div class="quiz-body">
             <div class="q-type">${LABEL[item.type]}</div>
             <div class="q-text" id="q-text">${questionHtml(item)}</div>

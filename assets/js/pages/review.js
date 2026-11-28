@@ -78,7 +78,7 @@ FL.pages.review = {
               <button class="btn btn-primary btn-sm" type="submit">${icon('plus')} Add</button></div>
           </form>
         </div>
-        ${FL.db.load().myWords.length ? `<div class="table-wrap mt-2"><table class="table"><thead><tr><th>Word</th><th>Meaning</th><th></th></tr></thead><tbody>
+        ${FL.db.load().myWords.length ? `<div class="table-wrap mt-2"><table class="table"><thead><tr><th>Word</th><th>Meaning</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
           ${FL.db.load().myWords.slice().reverse().map(w => `<tr><td class="term">${esc(w.front)}</td><td>${esc(w.back)}</td><td style="text-align:right;white-space:nowrap">
             <button type="button" class="icon-btn sm" data-say="${esc(w.front)}" data-lang="${w.lang || 'en'}" aria-label="Listen">${icon('volume')}</button>
             <button type="button" class="icon-btn sm" data-del="${w.id}" aria-label="Delete ${esc(w.front)}">${icon('trash')}</button></td></tr>`).join('')}</tbody></table></div>` : ''}`;

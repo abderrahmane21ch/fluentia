@@ -122,8 +122,8 @@ FL.pages.register = {
           <div class="field-hint mb-2" id="pw-hint">At least 8 characters.</div>
           <div class="field"><span class="label">I want to learn</span>
             <div class="seg" role="radiogroup" aria-label="Language to learn">
-              <button type="button" role="radio" data-lang="en" aria-pressed="true" aria-checked="true">English</button>
-              <button type="button" role="radio" data-lang="fr" aria-pressed="false" aria-checked="false">French</button>
+              <button type="button" role="radio" data-lang="en" aria-checked="true">English</button>
+              <button type="button" role="radio" data-lang="fr" aria-checked="false">French</button>
             </div></div>
           <label class="checkbox mb-1"><input type="checkbox" name="terms"><span>I understand my progress is stored in this browser (portfolio version — no data leaves your device).</span></label>
           <span class="field-error" data-err="terms" style="display:block;margin-bottom:12px"></span>
@@ -146,7 +146,7 @@ FL.pages.register = {
     });
     form.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
       lang = b.dataset.lang;
-      form.querySelectorAll('[data-lang]').forEach(x => { x.setAttribute('aria-pressed', String(x === b)); x.setAttribute('aria-checked', String(x === b)); });
+      form.querySelectorAll('[data-lang]').forEach(x => { x.setAttribute('aria-checked', String(x === b)); });
     }));
     form.addEventListener('submit', async e => {
       e.preventDefault();

@@ -83,7 +83,7 @@ FL.pages.lesson = {
         </div>
       </header>
       <div class="pl-body">
-        <main class="pl-main">
+        <div class="pl-main">
           <div class="pl-stage"><div class="pl-head" id="pl-head"></div><div id="stage"></div></div>
           <div class="pl-tabs" role="tablist">
             <button role="tab" data-tab="content" class="only-sm">Course content</button>
@@ -94,7 +94,7 @@ FL.pages.lesson = {
             <button role="tab" data-tab="news">Announcements</button>
           </div>
           <div class="pl-panel" id="panel"></div>
-        </main>
+        </div>
         <aside class="pl-side" id="side" aria-label="Course content"></aside>
       </div>
     </div>`;
@@ -175,7 +175,7 @@ FL.pages.lesson = {
       const prevHref = i > 0 ? `#/lesson/${lesson.id}${parts[i - 1].step === 'slides' ? '' : '?step=' + parts[i - 1].step}` : prevL ? `#/lesson/${prevL.id}?step=summary` : '';
       const nextHref = i < 2 ? `#/lesson/${lesson.id}?step=${parts[i + 1].step}` : nextL ? `#/lesson/${nextL.id}` : `#/test/${level.lang}/${level.id}`;
       head.innerHTML = `${prevHref ? `<a class="icon-btn light" href="${prevHref}" aria-label="Previous lecture" title="Previous lecture">${icon('chevron-left')}</a>` : '<span style="width:38px"></span>'}
-        <div class="pl-title"><span class="tiny">Lesson ${lesson.n} of ${level.lessons.length} · ${parts[i].short}</span><strong>${esc(lesson.title)}</strong></div>
+        <div class="pl-title"><span class="tiny">Lesson ${lesson.n} of ${level.lessons.length} · ${parts[i].short}</span><h1>${esc(lesson.title)}</h1></div>
         <a class="icon-btn light" href="${nextHref}" aria-label="Next lecture" title="Next lecture">${icon('chevron-right')}</a>`;
     }
 

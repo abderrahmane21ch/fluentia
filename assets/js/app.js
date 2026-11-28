@@ -132,9 +132,9 @@ FL.app = (function () {
           <div><a href="#/" class="logo">${LOGO}</a>
             <p class="mt-2">Online English and French courses with live lessons, taught by ${esc(t.name)} from ${esc(t.location)}.</p>
             <p><a href="mailto:${esc(t.email)}">${esc(t.email)}</a></p></div>
-          <div><h4>English</h4><ul>${col('en')}</ul></div>
-          <div><h4>French</h4><ul>${col('fr')}</ul></div>
-          <div><h4>Learn</h4><ul><li><a href="#/placement">Placement test</a></li><li><a href="#/review">Vocabulary review</a></li><li><a href="#/book">Live lessons</a></li>
+          <div><h2>English</h2><ul>${col('en')}</ul></div>
+          <div><h2>French</h2><ul>${col('fr')}</ul></div>
+          <div><h2>Learn</h2><ul><li><a href="#/placement">Placement test</a></li><li><a href="#/review">Vocabulary review</a></li><li><a href="#/book">Live lessons</a></li>
             <li><a href="#/pricing">Pricing</a></li><li><a href="#/about">About the teacher</a></li><li><a href="#/classroom/demo">Classroom demo</a></li></ul></div>
         </div>
         <div class="footer-bottom"><span>${LOGO}</span><span>© ${new Date().getFullYear()} ${esc(t.name)} · Built with HTML, CSS and JavaScript</span></div>

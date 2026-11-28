@@ -66,7 +66,7 @@ FL.views.courseRow = function (level, d) {
   return `<a class="crow" href="#/course/${level.lang}/${level.id}">
     <img src="assets/img/${level.key}.jpg" alt="" loading="lazy">
     <div class="crow-body">
-      <h3>${esc(FL.course.title(level))}: ${esc(level.name)}</h3>
+      <h2>${esc(FL.course.title(level))}: ${esc(level.name)}</h2>
       <p>${esc(level.summary)}</p>
       <div class="ccard-by">${esc(FL.config.teacher.name)}</div>
       <div class="ccard-meta">${info.hours} total · ${level.lessons.length} lessons · ${info.exercises} exercises · ${info.words} words with audio · Level ${level.code}</div>
