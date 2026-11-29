@@ -85,7 +85,7 @@ FL.pages.classroom = {
             </div>
           </div>
           <div class="card card-sm">
-            <h4 class="mb-1">In this classroom</h4>
+            <h2 class="h4 mb-1">In this classroom</h2>
             <ul class="list-check small"><li>${icon('check')}<span>Board, notes and words are saved automatically</span></li><li>${icon('check')}<span>Saved words become spaced-repetition flashcards</span></li><li>${icon('check')}<span>Download the board and notes after class</span></li></ul>
           </div>
         </div>

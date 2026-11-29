@@ -56,11 +56,11 @@ FL.pages.book = {
         <div class="stack">
           ${reschedule ? `<div class="notice warn">${icon('repeat')}<div>You’re moving your <strong>${esc(FL.schedule.lessonType(reschedule.type).name.toLowerCase())}</strong> on <strong>${FL.time.fmtDate(reschedule.start)} at ${FL.time.fmtTime(reschedule.start)}</strong>. No extra credits will be used.</div></div>` : ''}
           <div class="card">
-            <div class="step-title"><span class="num">1</span><h3>Choose a lesson type</h3></div>
+            <div class="step-title"><span class="num">1</span><h2>Choose a lesson type</h2></div>
             <div class="type-grid" role="radiogroup" aria-label="Lesson type" id="types"></div>
           </div>
           <div class="card">
-            <div class="step-title"><span class="num">2</span><h3>What would you like to focus on?</h3></div>
+            <div class="step-title"><span class="num">2</span><h2>What would you like to focus on?</h2></div>
             <div class="grid g-2" style="gap:14px">
               <div class="field mb-0"><label for="b-course">Topic</label>
                 <select id="b-course" class="select">${FL.config.topics.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
@@ -70,7 +70,7 @@ FL.pages.book = {
             </div>
           </div>
           <div class="card">
-            <div class="step-title"><span class="num">3</span><h3>Pick a time</h3></div>
+            <div class="step-title"><span class="num">3</span><h2>Pick a time</h2></div>
             <div class="tz-bar">${icon('globe')}<span>Times shown in</span>
               <select class="select select-sm" id="b-tz" aria-label="Your timezone"></select>
               <span class="muted tiny" id="tz-teacher"></span></div>
@@ -138,7 +138,7 @@ FL.pages.book = {
       box.innerHTML = `<div class="slot-groups">${groups.map(([name, ic, fn]) => {
         const g = list.filter(s => fn(FL.time.parts(s.start, tz()).hh));
         if (!g.length) return '';
-        return `<div class="slot-group"><h4>${icon(ic)} ${name}</h4><div class="slots">${g.map(s => `<button class="slot" data-start="${s.start}" aria-pressed="${state.start === s.start}" title="Teacher time: ${FL.time.fmtTime(s.start, cfg.teacher.timezone)}">${FL.time.fmtTime(s.start, tz())}</button>`).join('')}</div></div>`;
+        return `<div class="slot-group"><h3>${icon(ic)} ${name}</h3><div class="slots">${g.map(s => `<button class="slot" data-start="${s.start}" aria-pressed="${state.start === s.start}" title="Teacher time: ${FL.time.fmtTime(s.start, cfg.teacher.timezone)}">${FL.time.fmtTime(s.start, tz())}</button>`).join('')}</div></div>`;
       }).join('')}</div>
       <p class="tiny muted mt-2">${icon('info', '')} Hover a time to see it in your teacher’s timezone.</p>`;
     }

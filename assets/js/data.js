@@ -60,6 +60,13 @@ FL.course = {
     const lv = this.levelOf(lesson);
     return lesson.n > 1 ? lv.lessons[lesson.n - 2] : null;
   },
+  // The lesson before this one, crossing into the previous level if needed.
+  prevAny(lesson) {
+    const p = this.prev(lesson);
+    if (p) return p;
+    const levels = FL.content[lesson.lang].levels, i = levels.indexOf(this.levelOf(lesson));
+    return i > 0 ? levels[i - 1].lessons[levels[i - 1].lessons.length - 1] : null;
+  },
   allLevels() { return [...FL.content.en.levels, ...FL.content.fr.levels]; },
   allLessons() { return Object.values(FL.lessonIndex); },
   title(level) { return `${FL.content[level.lang].name} ${level.code}`; },

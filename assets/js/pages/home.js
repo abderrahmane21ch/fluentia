@@ -11,7 +11,7 @@ FL.views.pricing = function () {
   return `<div class="price-grid">${FL.config.plans.map(p => `
     <div class="card plan ${p.featured ? 'featured' : ''}">
       ${p.ribbon ? `<span class="ribbon">${esc(p.ribbon)}</span>` : ''}
-      <h3>${esc(p.name)}</h3>
+      <h2 class="h3">${esc(p.name)}</h2>
       <div><div class="price">${p.priceUSD === 0 ? 'Free' : FL.money.format(p.priceUSD)}${p.period ? ` <small>${esc(p.period)}</small>` : ''}</div>
         <div class="unit mt-1">${esc(p.unit)}</div></div>
       <ul>${p.perks.map(x => `<li>${icon('check')}<span>${esc(x)}</span></li>`).join('')}</ul>
@@ -234,23 +234,62 @@ FL.pages.about = {
         ${t.bio.map(p => `<p>${esc(p)}</p>`).join('')}
         <div class="row wrap mt-2 mb-3"><a class="btn btn-primary" href="#/book?type=trial">Book a free trial lesson</a><button type="button" class="btn" data-contact>${icon('mail')} Send a message</button></div>
         <div class="grid g-2 mt-3" style="gap:32px">
-          <div><h3>Experience and education</h3>
+          <div><h2 class="h3">Experience and education</h2>
             <ul class="timeline mt-2">${t.experience.map(x => `<li><div class="when">${esc(x.when)}</div><strong>${esc(x.role)}</strong><div class="small muted">${esc(x.org)}</div><p class="small mt-1 mb-0">${esc(x.text)}</p></li>`).join('')}</ul></div>
-          <div><h3>Languages</h3>
+          <div><h2 class="h3">Languages</h2>
             <table class="table mb-3"><tbody>${t.languages.map(l => `<tr><td><strong>${esc(l.name)}</strong></td><td class="muted">${esc(l.level)}</td></tr>`).join('')}</tbody></table>
-            <h3>Teaching approach</h3>
+            <h2 class="h3">Teaching approach</h2>
             <ul class="list-check small">${t.highlights.map(h => `<li>${icon('check')}<span>${esc(h)}</span></li>`).join('')}</ul></div>
         </div>
         <hr>
-        <h3>How a 50-minute live lesson is organised</h3>
-        <div class="table-wrap mt-2"><table class="table"><thead><tr><th>Time</th><th>Stage</th><th>What happens</th></tr></thead><tbody>
-          <tr><td class="nowrap">0–5 min</td><td><strong>Warm-up</strong></td><td>A short conversation and a review of your homework.</td></tr>
-          <tr><td class="nowrap">5–20 min</td><td><strong>New language</strong></td><td>Grammar or vocabulary presented through a real situation.</td></tr>
-          <tr><td class="nowrap">20–40 min</td><td><strong>Speaking practice</strong></td><td>Role-play, discussion or exam-style tasks with correction.</td></tr>
-          <tr><td class="nowrap">40–50 min</td><td><strong>Feedback</strong></td><td>Corrections, notes and homework saved in your classroom.</td></tr>
-        </tbody></table></div>
+        ${this.approach()}
       </div>
     </div></section>`;
+  },
+  approach() {
+    const { icon, esc } = FL.ui;
+    const T = FL.teaching, sh = FL.config.schoolHours, tz = FL.config.teacher.timezone;
+    const today = FL.time.parts(Date.now(), tz);
+    const at = hm => { const [h, m] = hm.split(':').map(Number); return FL.time.zonedToUtc(today.y, today.m, today.d, h, m, tz); };
+    const range = z => `${FL.time.fmt(at(sh.from), { hour: 'numeric', minute: '2-digit' }, z)}–${FL.time.fmt(at(sh.to), { hour: 'numeric', minute: '2-digit' }, z)}`;
+    const city = z => z.split('/')[1].replace(/_/g, ' ').replace('Ho Chi Minh', 'Vietnam').replace('Bangkok', 'Thailand');
+    const mins = T.stages.map(s => Math.max(1, Math.round(s.share * 25)));
+    mins[2] += 25 - mins.reduce((a, b) => a + b, 0);
+    let t0 = 0;
+    return `<h2 class="h3" id="approach">How I teach</h2>
+        <p>Every lesson follows a clear plan, whether it is 25 or 50 minutes. Each stage has a time, and I check the plan against the clock during the lesson. Here is a 25-minute 1-on-1 lesson:</p>
+        <div class="table-wrap mt-2"><table class="table"><thead><tr><th>Time</th><th>Stage</th><th>What happens</th></tr></thead><tbody>
+          ${T.stages.map((s, i) => { const row = `<tr><td class="nowrap">${t0}–${t0 + mins[i]} min</td><td><strong>${esc(s.name)}</strong></td><td class="small">${esc({
+            warm: 'A friendly start, then quick recall of last lesson’s words so they move into long-term memory.',
+            lead: 'A personal question that gets the student talking about the topic straight away.',
+            present: 'The student discovers the rule from examples; I check meaning with short concept questions, not “Do you understand?”.',
+            controlled: 'Accuracy practice with clear, checked instructions. Mistakes get a prompt first so the student can fix them.',
+            free: 'A real speaking task: role-play, story or opinion. I note errors without interrupting.',
+            wrap: 'We fix the most useful errors together, check the can-do aims, and set homework.'
+          }[s.id])}</td></tr>`; t0 += mins[i]; return row; }).join('')}
+        </tbody></table></div>
+        <div class="grid g-2 mt-3" style="gap:24px">
+          <div><h3 class="h4">How I correct mistakes</h3>
+            <ol class="small"><li><strong>Prompt first:</strong> “Again?”, a gesture or a choice (“go or went?”) so the student corrects themself.</li>
+              <li><strong>Then recast:</strong> if they can’t, I say the correct form and they repeat it.</li>
+              <li><strong>Fluency first:</strong> during free speaking I keep notes and correct at the end, so the student keeps talking.</li></ol>
+            <p class="small muted mb-0">The exercises on this site work the same way: a wrong answer gets a hint and a second try before the answer is shown.</p></div>
+          <div><h3 class="h4">Young learners</h3>
+            <ul class="small"><li>Short activities that change every 2–3 minutes</li><li>Flashcards with actions (TPR), songs and games</li><li>The same greeting and goodbye routine every class</li><li>Stars for effort and full sentences, not just right answers</li></ul>
+            <a class="btn btn-sm" href="#/kids">${icon('play')} Try the kids demo lesson</a></div>
+        </div>
+        <div class="card mt-3 t-school">
+          <h3 class="h4">For schools and parents</h3>
+          <dl class="facts small">
+            <dt>Evenings</dt><dd>Free every day, ${range(tz)} Malaysia time${sh.compareTz.map(z => ` · ${range(z)} ${city(z)}`).join('')}</dd>
+            <dt>Formats</dt><dd>1-on-1 lessons of 25 or 50 minutes, on your platform or on Google Meet / Zoom</dd>
+            <dt>Learners</dt><dd>Children, teenagers and adults; general English, school English, IELTS; French A1–B2</dd>
+            <dt>After class</dt><dd>A short written report: can-do aims, new words, strengths, next steps and homework</dd>
+          </dl>
+          <div class="row wrap mt-2"><a class="btn btn-dark btn-sm" href="#/teacher/report?sample=1">${icon('clipboard')} Sample lesson report</a>
+            <a class="btn btn-sm" href="#/teacher/plan/en-a2-1">${icon('layers')} Sample lesson plan</a>
+            <a class="btn btn-sm" href="#/teacher">${icon('users')} Teacher area</a></div>
+        </div>`;
   },
   mount(root) { root.querySelector('[data-contact]').addEventListener('click', () => FL.pages.about.contact()); },
   contact() {

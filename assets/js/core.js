@@ -347,7 +347,8 @@ FL.auth = (function () {
     FL.store.set('bookings', FL.db.allBookings().filter(b => b.userId !== u.id));
     logout();
   }
-  return { register, login, logout, current, updateName, changePassword, deleteAccount, passwordScore, validate };
+  // _hash/_users/_saveUsers are used by the optional cloud layer (cloud.js).
+  return { register, login, logout, current, updateName, changePassword, deleteAccount, passwordScore, validate, _hash: hashPassword, _users: users, _saveUsers: saveUsers };
 })();
 
 /* ------------------------------------------------------------ User data */
@@ -392,7 +393,7 @@ FL.db = (function () {
     });
     return d;
   }
-  function save(data, id = uid()) { FL.store.set('data.' + id, data); }
+  function save(data, id = uid()) { data._savedAt = Date.now(); FL.store.set('data.' + id, data); }
   function mutate(fn, id = uid()) {
     const d = load(id);
     const r = fn(d);
@@ -639,7 +640,8 @@ FL.schedule = (function () {
     const cell = cfg.booking.cellMinutes;
     const need = Math.ceil(type.minutes / cell);
     const p = FL.time.parts(now, tz);
-    const booked = FL.db.allBookings().filter(b => b.status !== 'cancelled' && b.id !== excludeId);
+    const booked = FL.db.allBookings().filter(b => b.status !== 'cancelled' && b.id !== excludeId)
+      .concat(FL.cloud ? FL.cloud.busy(excludeId) : []); // times other students booked (cloud mode)
     const earliest = now + cfg.booking.minNoticeHours * 3600000;
     const out = [];
     for (let i = 0; i < cfg.booking.windowDays; i++) {

@@ -56,7 +56,7 @@ FL.pages.review = {
         const s = dk.stats;
         const study = s.due + Math.min(10, s.fresh);
         return `<div class="card deck-card">
-          <div class="row between"><h3 class="mb-0" style="font-size:1.1rem">${esc(dk.title)}</h3>${s.due ? `<span class="tag warn">${s.due} due</span>` : ''}</div>
+          <div class="row between"><h2 class="mb-0" style="font-size:1.1rem">${esc(dk.title)}</h2>${s.due ? `<span class="tag warn">${s.due} due</span>` : ''}</div>
           <div class="stats"><span><b>${s.total}</b> words</span><span><b>${s.fresh}</b> new</span><span><b>${s.learned}</b> learned</span></div>
           <div class="progress good"><span style="width:${s.total ? (s.learned / s.total) * 100 : 0}%"></span></div>
           <div class="row wrap">${study ? `<button type="button" class="btn btn-primary btn-sm" data-study="${dk.id}">Study ${study}</button>` : '<span class="small" style="color:var(--good)">All done for today</span>'}

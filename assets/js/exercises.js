@@ -65,12 +65,21 @@ FL.ex = (function () {
     }));
     return {
       ready: () => picked >= 0,
-      key(k) { const b = box.querySelectorAll('.choice')[k - 1]; if (b) b.click(); },
+      key(k) { const b = box.querySelectorAll('.choice')[k - 1]; if (b && !b.disabled) b.click(); },
+      test() { const given = item.options[picked]; return { ok: given === item.correct, given }; },
+      retry() {
+        const b = box.querySelectorAll('.choice')[picked];
+        b.classList.add('wrong'); b.disabled = true; b.setAttribute('aria-pressed', 'false');
+        picked = -1; onChange(false);
+        const left = item.options.length - box.querySelectorAll('.choice:disabled').length;
+        return `Have another look. ${left === 2 ? 'Two options are left.' : `${left} options are left.`}`;
+      },
       check() {
         const given = item.options[picked];
         const ok = given === item.correct;
         box.querySelectorAll('.choice').forEach(b => {
           b.disabled = true;
+          b.classList.remove('wrong');
           const v = item.options[+b.dataset.i];
           if (v === item.correct) b.classList.add('correct');
           else if (+b.dataset.i === picked) b.classList.add('wrong');
@@ -86,8 +95,19 @@ FL.ex = (function () {
     input.addEventListener('input', () => onChange(input.value.trim().length > 0));
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
     setTimeout(() => input.focus({ preventScroll: true }), 30);
+    input.addEventListener('input', () => input.classList.remove('wrong'));
+    function test() {
+      const g = norm(input.value.trim());
+      return { ok: item.answers.some(a => norm(a) === g || noAccents(norm(a)) === noAccents(g)), given: input.value.trim() };
+    }
     return {
       ready: () => input.value.trim().length > 0,
+      test,
+      retry() {
+        input.classList.add('wrong'); input.select();
+        const a = String(item.answers[0]), words = a.trim().split(/\s+/);
+        return words.length > 1 ? `Hint: the answer has ${words.length} words and starts with “${esc(words[0])}”.` : `Hint: it starts with “<strong>${esc(a.charAt(0))}</strong>” and has ${a.length} letters.`;
+      },
       check() {
         const given = input.value.trim();
         const g = norm(given);
@@ -118,8 +138,17 @@ FL.ex = (function () {
     input.addEventListener('input', () => onChange(input.value.trim().length > 0));
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
     if (can) setTimeout(() => FL.speech.speak(item.sentence, item.lang, 0.9), 350);
+    input.addEventListener('input', () => input.classList.remove('wrong'));
     return {
       ready: () => input.value.trim().length > 0,
+      test() { const a = bare(item.sentence), g = bare(input.value.trim()); return { ok: a === g || noAccents(a) === noAccents(g), given: input.value.trim() }; },
+      retry() {
+        input.classList.add('wrong'); input.focus({ preventScroll: true });
+        const want = bare(item.sentence).split(' '), got = bare(input.value).split(' ');
+        let k = 0; while (k < want.length && noAccents(want[k]) === noAccents(got[k] || '')) k++;
+        if (can) FL.speech.speak(item.sentence, item.lang, 0.6);
+        return `Listen again, slowly. The sentence has ${want.length} words${k ? `, and your first ${k === 1 ? 'word is' : k + ' words are'} right` : ''}.`;
+      },
       check() {
         const given = input.value.trim();
         const a = bare(item.sentence), g = bare(given);
@@ -163,6 +192,15 @@ FL.ex = (function () {
     });
     return {
       ready: () => picked.length === words.length,
+      test() { return { ok: norm(picked.map(i => words[i]).join(' ')) === norm(words.join(' ')), given: picked.map(i => words[i]).join(' ') + end }; },
+      retry() {
+        let k = 0; while (k < picked.length && norm(words[picked[k]]) === norm(words[k])) k++;
+        // Keep the right beginning, send the rest back to the word bank.
+        Array.from(ans.querySelectorAll('.token')).slice(k).forEach(t => { const i = +t.dataset.i; t.remove(); const src = bank.querySelector(`.token[data-i="${i}"]`); if (src) src.disabled = false; });
+        picked.splice(k);
+        sync();
+        return k ? `The first ${k === 1 ? 'word is' : k + ' words are'} right. Try the rest again.` : 'Think about which word comes first, then try again.';
+      },
       check() {
         const given = picked.map(i => words[i]).join(' ') + end;
         const ok = norm(picked.map(i => words[i]).join(' ')) === norm(words.join(' '));
@@ -217,6 +255,19 @@ FL.ex = (function () {
     sel = 0; paint();
     return {
       ready: () => link.every(v => v >= 0),
+      test() { return { ok: left.every((t, i) => right[link[i]] === item.pairs[i][1]), given: left.map((t, i) => `${t} → ${right[link[i]]}`).join(' · ') }; },
+      retry() {
+        let good = 0;
+        left.forEach((t, i) => {
+          if (right[link[i]] === item.pairs[i][1]) {
+            good++;
+            const lb = box.querySelector(`[data-l="${i}"]`), rb = box.querySelector(`[data-r="${link[i]}"]`);
+            lb.classList.add('correct'); rb.classList.add('correct'); lb.disabled = true; rb.disabled = true;
+          } else link[i] = -1;
+        });
+        sel = link.indexOf(-1); paint();
+        return `${good} of ${left.length} pairs are right. Match the others again.`;
+      },
       check() {
         let all = true;
         left.forEach((t, i) => {
@@ -247,6 +298,7 @@ FL.ex = (function () {
       return esc(item.q);
     }
 
+    const tried = new Set(); // questions where the student already had a hint
     function show() {
       const item = items[idx];
       container._flItem = item; // exposed for automated tests
@@ -277,10 +329,20 @@ FL.ex = (function () {
 
     function check(skipped) {
       const item = items[idx];
+      // Practice: the first wrong answer gets a hint and a second try (self-correction
+      // before the answer is shown). Level tests are marked straight away.
+      if (!skipped && mode !== 'test' && !tried.has(idx) && ctl.test && !ctl.test().ok) {
+        tried.add(idx);
+        const hint = ctl.retry();
+        container.querySelector('#q-fb').innerHTML = `<div class="feedback hint"><strong>Not quite. Try once more.</strong>${hint ? `<p>${hint}</p>` : ''}</div>`;
+        container.querySelector('[data-check]').disabled = !ctl.ready();
+        return;
+      }
+      const second = tried.has(idx);
       const r = skipped ? { ok: false, given: '' } : ctl.check();
       if (skipped) container.querySelectorAll('#q-box button, #q-box input').forEach(b => { b.disabled = true; });
       checked = true;
-      results.push({ item, ok: r.ok, given: r.given });
+      results.push({ item, ok: r.ok, given: r.given, second: second && r.ok });
       const btn = container.querySelector('[data-check]');
       btn.disabled = false;
       btn.innerHTML = idx === items.length - 1 ? `See results ${icon('arrow-right')}` : `Continue ${icon('arrow-right')}`;
@@ -288,7 +350,7 @@ FL.ex = (function () {
       if (mode === 'test') { next(); return; }
       const fb = container.querySelector('#q-fb');
       const showAnswer = !r.ok && item.type !== 'choice' && item.type !== 'match';
-      fb.innerHTML = `<div class="feedback ${r.ok ? 'ok' : 'no'}"><strong>${r.ok ? 'Correct' : skipped ? 'Here is the answer' : 'Not quite'}</strong>
+      fb.innerHTML = `<div class="feedback ${r.ok ? 'ok' : 'no'}"><strong>${r.ok ? (second ? 'Correct, well done for fixing it' : 'Correct') : skipped ? 'Here is the answer' : 'Not quite'}</strong>
         ${showAnswer ? `<p>Answer: <strong>${esc(correctText(item))}</strong></p>` : ''}
         ${r.note ? `<p>${r.note}</p>` : ''}
         ${item.explain ? `<p>${esc(item.explain)}</p>` : ''}

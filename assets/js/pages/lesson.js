@@ -23,8 +23,17 @@ FL.pages.lesson = {
           <span class="tag brand">${esc(FL.course.title(level))} · Lesson ${lesson.n} of ${level.lessons.length}</span>
           <h2>${esc(lesson.title)}</h2>
           <p class="muted" style="font-size:1.1rem">${esc(lesson.focus)} · about ${lesson.minutes} minutes</p>
-          <h4 class="mt-2 mb-1">In this lesson you will</h4>
+          <h3 class="h4 mt-2 mb-1">In this lesson you will</h3>
           <ul>${lesson.goals.map(g => `<li>${icon('check')}<span>${esc(g)}</span></li>`).join('')}</ul>
+          ${(() => {
+            const prev = FL.course.prevAny(lesson);
+            if (!prev || prev.vocab.length < 3) return '';
+            const start = FL.util.hash(lesson.id) % (prev.vocab.length - 2);
+            const words = prev.vocab.slice(start, start + 3);
+            return `<div class="recall-box"><h3 class="h4 mb-1">${icon('repeat')} Warm-up: do you remember these from “${esc(prev.title)}”?</h3>
+              <p class="small muted mb-1">Say the ${lang === 'fr' ? 'French' : 'English'} word out loud, then tap to check.</p>
+              <div class="recall-grid">${words.map(([term, mean]) => `<details class="recall"><summary>${esc(mean)}</summary><strong>${esc(term)}</strong> ${sayEn(term)}</details>`).join('')}</div></div>`;
+          })()}
         </div>`;
       case 'text':
         return `<h2>${esc(s.title)}</h2><div class="s-text">${s.body.map(p => `<p>${fmt(p)}</p>`).join('')}</div>`;

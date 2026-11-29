@@ -42,7 +42,8 @@ FL.config = {
       'IELTS-certified English proficiency',
       'Trilingual: English, French & native Arabic',
       'Patient, supportive and encouraging style',
-      'Regular feedback and measurable progress',
+      'Staged lessons with concept checks and self-correction',
+      'A written report after every lesson',
       'Flexible part-time schedule for 1-on-1 lessons'
     ],
     experience: [
@@ -56,15 +57,18 @@ FL.config = {
   },
 
   // Weekly availability in the TEACHER's timezone. 0 = Sunday ... 6 = Saturday.
+  // Evenings 19:00–22:00 are free every day (18:00–21:00 in Vietnam and Thailand).
   availability: {
-    0: [['10:00', '13:00']],
-    1: [['09:00', '12:00'], ['15:00', '21:00']],
-    2: [['09:00', '12:00'], ['15:00', '21:00']],
-    3: [['09:00', '12:00'], ['15:00', '21:00']],
-    4: [['09:00', '12:00'], ['15:00', '21:00']],
-    5: [['09:00', '12:00'], ['15:00', '19:00']],
-    6: [['10:00', '14:00']]
+    0: [['10:00', '13:00'], ['19:00', '22:00']],
+    1: [['09:00', '12:00'], ['15:00', '22:00']],
+    2: [['09:00', '12:00'], ['15:00', '22:00']],
+    3: [['09:00', '12:00'], ['15:00', '22:00']],
+    4: [['09:00', '12:00'], ['15:00', '22:00']],
+    5: [['09:00', '12:00'], ['15:00', '22:00']],
+    6: [['10:00', '14:00'], ['19:00', '22:00']]
   },
+  // Shown on the About page for schools: a daily window the teacher keeps free.
+  schoolHours: { from: '19:00', to: '22:00', compareTz: ['Asia/Ho_Chi_Minh', 'Asia/Bangkok'] },
 
   booking: {
     windowDays: 21,       // how far ahead students can book

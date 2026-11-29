@@ -16,7 +16,9 @@ FL.router = (function () {
     routes.push({ re, keys, pageName });
   }
   function parse() {
-    const raw = location.hash.replace(/^#/, '') || '/';
+    let raw = location.hash.replace(/^#/, '') || '/';
+    // Supabase email links return tokens in the hash (#access_token=…): show home while cloud.js reads them.
+    if (/^(access_token|error|refresh_token|type)=/.test(raw)) raw = '/';
     const qi = raw.indexOf('?');
     const path = (qi >= 0 ? raw.slice(0, qi) : raw) || '/';
     const qs = qi >= 0 ? raw.slice(qi + 1) : '';

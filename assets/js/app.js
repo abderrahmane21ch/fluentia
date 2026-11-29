@@ -136,6 +136,7 @@ FL.app = (function () {
           <div><h2>French</h2><ul>${col('fr')}</ul></div>
           <div><h2>Learn</h2><ul><li><a href="#/placement">Placement test</a></li><li><a href="#/review">Vocabulary review</a></li><li><a href="#/book">Live lessons</a></li>
             <li><a href="#/pricing">Pricing</a></li><li><a href="#/about">About the teacher</a></li><li><a href="#/classroom/demo">Classroom demo</a></li></ul></div>
+          <div><h2>Teaching</h2><ul><li><a href="#/teacher">Teacher area</a></li><li><a href="#/teacher?tab=plans">Lesson plans</a></li><li><a href="#/kids">Kids demo lesson</a></li><li><a href="#/teacher/report?sample=1">Sample lesson report</a></li></ul></div>
         </div>
         <div class="footer-bottom"><span>${LOGO}</span><span>© ${new Date().getFullYear()} ${esc(t.name)} · Built with HTML, CSS and JavaScript</span></div>
       </div>`;
@@ -214,6 +215,11 @@ FL.app = (function () {
     r.add('/register', 'register');
     r.add('/classroom/:id', 'classroom');
     r.add('/settings', 'settings');
+    r.add('/reset-password', 'resetPassword');
+    r.add('/teacher', 'teacher');
+    r.add('/teacher/plan/:id', 'teacherPlan');
+    r.add('/teacher/report', 'teacherReport');
+    r.add('/kids', 'kids');
   }
 
   function init() {

@@ -50,7 +50,24 @@ FL.authView = (function () {
       <button type="button" class="icon-btn" data-reveal aria-label="Show password">${icon('eye')}</button></div>
       <span class="field-error" data-err="${name}"></span></div>`;
   }
-  return { side, nextPath, setErrors, bindReveal, pwField };
+  function forgot(email) {
+    FL.ui.modal({
+      title: 'Reset your password',
+      body: `<form data-forgot-form novalidate><p class="muted small">Enter the email you signed up with. If it has an account, we will send you a link to choose a new password.</p>
+        <div class="field"><label for="fp-email">Email</label><input id="fp-email" name="email" type="email" class="input" autocomplete="email" value="${esc(email || '')}" required></div>
+        <p class="small mb-0" data-fp-msg role="status"></p></form>`,
+      actions: [{ label: 'Cancel' }, { label: 'Send link', className: 'btn-primary', onClick: ({ el }) => {
+        const input = el.querySelector('#fp-email'), msg = el.querySelector('[data-fp-msg]');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(input.value.trim())) { msg.textContent = 'Please enter a valid email address.'; input.focus(); return false; }
+        msg.textContent = 'Sending…';
+        FL.cloud.sendPasswordReset(input.value).then(r => {
+          msg.textContent = r.ok ? 'Done. If this email has an account, a reset link is on its way. Check your inbox and spam folder.' : r.error;
+        });
+        return false;
+      } }]
+    });
+  }
+  return { side, nextPath, setErrors, bindReveal, pwField, forgot };
 })();
 
 /* ------------------------------------------------------------------ Sign in */
@@ -68,6 +85,7 @@ FL.pages.login = {
           <div class="notice warn mb-2" data-err-box hidden>${icon('alert')}<div data-err="form"></div></div>
           <div class="field"><label for="f-email">Email</label><input id="f-email" name="email" type="email" class="input" autocomplete="email" required><span class="field-error" data-err="email"></span></div>
           ${FL.authView.pwField('password', 'Password', 'current-password')}
+          ${FL.cloud && FL.cloud.configured ? '<p class="small" style="margin:-6px 0 14px"><button type="button" class="btn-link" data-forgot>Forgot your password?</button></p>' : ''}
           <button class="btn btn-primary btn-block btn-lg" type="submit">Sign in</button>
         </form>
         <div class="or">or</div>
@@ -96,6 +114,8 @@ FL.pages.login = {
       FL.ui.toast(`Welcome back, ${FL.util.firstName(res.user.name)}.`, 'success');
       FL.router.go(FL.authView.nextPath(query));
     });
+    const forgot = root.querySelector('[data-forgot]');
+    if (forgot) forgot.addEventListener('click', () => FL.authView.forgot(form.email.value));
     root.querySelector('[data-demo]').addEventListener('click', async e => {
       FL.ui.setLoading(e.currentTarget, true, 'Preparing the demo…');
       await FL.demo.signIn();
@@ -109,12 +129,14 @@ FL.pages.register = {
   title: 'Create an account',
   guestOnly: true,
   render(params, query) {
+    const { icon } = FL.ui;
     return `<div class="auth-wrap">
       ${FL.authView.side('Learn at your own pace', 'A free account saves your progress, grades and vocabulary on every lesson.')}
       <div class="auth-main"><div class="auth-card">
         <h1 style="font-size:2rem">Create your account</h1>
         <p class="muted">Already registered? <a href="#/login${query.next ? '?next=' + encodeURIComponent(query.next) : ''}">Sign in</a></p>
         <form id="reg-form" novalidate>
+          <div class="notice warn mb-2" data-err-box hidden>${icon('alert')}<div data-err="form"></div></div>
           <div class="field"><label for="f-name">Full name</label><input id="f-name" name="name" class="input" autocomplete="name" maxlength="60" required><span class="field-error" data-err="name"></span></div>
           <div class="field"><label for="f-email">Email</label><input id="f-email" name="email" type="email" class="input" autocomplete="email" required><span class="field-error" data-err="email"></span></div>
           ${FL.authView.pwField('password', 'Password', 'new-password')}
@@ -125,7 +147,7 @@ FL.pages.register = {
               <button type="button" role="radio" data-lang="en" aria-checked="true">English</button>
               <button type="button" role="radio" data-lang="fr" aria-checked="false">French</button>
             </div></div>
-          <label class="checkbox mb-1"><input type="checkbox" name="terms"><span>I understand my progress is stored in this browser (portfolio version — no data leaves your device).</span></label>
+          <label class="checkbox mb-1"><input type="checkbox" name="terms"><span>${FL.cloud && FL.cloud.configured ? 'I agree that my name, email and learning progress are stored securely so I can use my account on any device.' : 'I understand my account and progress are stored in this browser only (this version keeps no data on a server).'}</span></label>
           <span class="field-error" data-err="terms" style="display:block;margin-bottom:12px"></span>
           <button class="btn btn-primary btn-block btn-lg" type="submit">Create account</button>
         </form>
@@ -157,10 +179,45 @@ FL.pages.register = {
       FL.ui.setLoading(btn, true, 'Creating your account…');
       const res = await FL.auth.register({ name: form.name.value, email: form.email.value, password: form.password.value });
       FL.ui.setLoading(btn, false);
+      const box = form.querySelector('[data-err-box]');
+      box.hidden = !(res.errors && res.errors.form);
+      box.classList.toggle('warn', !res.pending); box.classList.toggle('info', !!res.pending);
       if (!res.ok) { FL.authView.setErrors(form, res.errors); return; }
       FL.db.mutate(d => { d.profile.lang = lang; });
       FL.ui.toast(`Welcome, ${FL.util.firstName(res.user.name)}. Your account is ready.`, 'success');
       FL.router.go(FL.authView.nextPath(query));
+    });
+  }
+};
+
+/* ------------------------------------------------- Choose a new password */
+FL.pages.resetPassword = {
+  title: 'Choose a new password',
+  render() {
+    const { icon } = FL.ui;
+    return `<section class="section"><div class="container" style="max-width:480px">
+      <div class="card"><h1 style="font-size:1.8rem">Choose a new password</h1>
+        <p class="muted">You opened a password-reset link. Choose a new password for your account.</p>
+        <form id="np-form" novalidate>
+          <div class="notice warn mb-2" data-err-box hidden>${icon('alert')}<div data-err="form"></div></div>
+          ${FL.authView.pwField('password', 'New password', 'new-password')}
+          <button class="btn btn-primary btn-block" type="submit">Save new password</button>
+        </form></div></div></section>`;
+  },
+  mount(root) {
+    const form = root.querySelector('#np-form');
+    FL.authView.bindReveal(form);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const box = form.querySelector('[data-err-box]');
+      if (form.password.value.length < 8) { FL.authView.setErrors(form, { form: 'Use at least 8 characters.' }); box.hidden = false; return; }
+      const btn = form.querySelector('[type=submit]');
+      FL.ui.setLoading(btn, true, 'Saving…');
+      const r = FL.cloud ? await FL.cloud.setNewPassword(form.password.value) : { ok: false, error: 'Password reset is not available in this version.' };
+      FL.ui.setLoading(btn, false);
+      if (!r.ok) { FL.authView.setErrors(form, { form: r.error }); box.hidden = false; return; }
+      FL.ui.toast('Your password has been changed.', 'success');
+      FL.router.go('/dashboard');
     });
   }
 };
